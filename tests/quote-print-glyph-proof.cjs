@@ -37,7 +37,7 @@ function asBuffer(array){return array.buffer.slice(array.byteOffset,array.byteOf
   qdPayment:'次月60天',qdPlace:'貴公司交貨處或指定交貨處',
   qdValid:'三十日',qdNotes:'以上價格為未稅價。實際價格以訂單確認為準。',
   qdSales:'測試2',qdSalesTel:'0987123456'
- },items:[{name:'測試品項',model:'Hb-23457',spec:'150米/捲',price:100,moq:1000}]};
+ },items:[{name:'測試品項',model:'Hb-23457',spec:'150米/捲',price:76,moq:1000}]};
  const pdf=await window.honbinVectorQuotePdf(data);
  assert.equal(pdf.type,'application/pdf');
  const bytes=Buffer.from(await pdf.arrayBuffer());
@@ -48,7 +48,7 @@ function asBuffer(array){return array.buffer.slice(array.byteOffset,array.byteOf
   encoding:'utf8',timeout:35000
  });
  const expected=['報價單','Messers.','測試客戶股份有限公司','測試品項',
-  'MOQ','1000','交貨日期','付款條件','交貨地點','備','業務代表'];
+  'MOQ','76元/捲','1000','交貨日期','付款條件','交貨地點','備','業務代表'];
  for(const value of expected)
   assert(txt.includes(value),'Invisible or unmapped PDF text: '+value+' / '+txt.slice(0,400));
  const renderRoot=path.join(dir,'render');

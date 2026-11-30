@@ -41,6 +41,14 @@ function splitToWidth(input,font,size,maxWidth,maxLines=99){
  }
  return result.slice(0,maxLines);
 }
+function quotePriceLabel(item){
+ const price=txt(item.price);
+ if(!price)return '';
+ // Older quotes have no unit field. Infer only common units in a per-unit specification.
+ const inferredUnit=txt(item.spec).match(/[0-9][^/／]*[/／]\s*(捲|卷|桶|箱|包|袋|瓶|盒|罐|支|條|張|片|個|件|套|組|雙|公斤|公克|公升|公尺|kg|g|ml|m|l|pcs)\s*$/iu)?.[1];
+ const unit=txt(item.unit)||inferredUnit;
+ return price+'元'+(unit?'/'+unit:'');
+}
 async function makePdf(data){
  if(!window.PDFLib||!window.fontkit)throw Error('免費 PDF 元件尚未載入');
  const {PDFDocument,rgb,StandardFonts}=window.PDFLib;
@@ -144,7 +152,7 @@ async function makePdf(data){
   for(let j=0;j<5;j++)drawRow(page,headers[j],starts[j],top,15,columns[j],headH);
   for(let k=0;k<4;k++){
    const row=subset[k]||{};
-   const cells=[row.name,row.model,row.spec,row.price,row.moq];
+   const cells=[row.name,row.model,row.spec,quotePriceLabel(row),row.moq];
    for(let j=0;j<5;j++)drawRow(page,cells[j],starts[j],top-headH-k*rowH,14.8,columns[j],rowH);
   }
   let y=bottom-21;
@@ -179,5 +187,6 @@ async function makePdf(data){
  const result=await pdf.save({useObjectStreams:false});
  return new Blob([result],{type:'application/pdf'});
 }
+window.honbinQuotePriceLabel=quotePriceLabel;
 window.honbinVectorQuotePdf=makePdf;
 })();
