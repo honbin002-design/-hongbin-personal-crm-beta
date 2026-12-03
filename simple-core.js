@@ -843,6 +843,7 @@ const backToTop=$('backToTop');
 const cloudFrame=$('cloudWorkspace');
 const refreshCloudOuter=$('refreshCloudOuter');
 let cloudResizeObserver=null,cloudResizeFrame=0;
+const observedCloudFocus=new WeakSet();
 function cloudDocument(){
  if(currentTab!=='cloud'||$('panel-cloud').hidden)return null;
  try{
@@ -866,7 +867,7 @@ function resizeCloudFrame(){
 function queueCloudSize(){
  if(cloudResizeFrame)cancelAnimationFrame(cloudResizeFrame);
  cloudResizeFrame=requestAnimationFrame(()=>{
-  cloudResizeFrame=0;resizeCloudFrame();
+  cloudResizeFrame=0;resizeCloudFrame();updateBackToTop();
  });
 }
 function observeCloudSize(){
@@ -883,13 +884,19 @@ function observeCloudSize(){
   cloudResizeObserver=new ResizeObserver(queueCloudSize);
   cloudResizeObserver.observe(doc.body);
  }
+ if(!observedCloudFocus.has(doc)){
+  observedCloudFocus.add(doc);
+  doc.addEventListener('focusin',updateBackToTop);
+  doc.addEventListener('focusout',()=>setTimeout(updateBackToTop,0));
+ }
  doc.fonts?.ready?.then(queueCloudSize).catch(()=>{});
  queueCloudSize();updateBackToTop();
 }
 function updateBackToTop(){
  const offset=window.scrollY||document.documentElement.scrollTop||0;
- backToTop.hidden=offset<180;
- refreshCloudOuter.hidden=currentTab!=='cloud'||$('panel-cloud').hidden;
+ const typing=!!cloudDocument()?.activeElement?.matches('#richNoteEditor .rn-input');
+ backToTop.hidden=offset<180||typing;
+ refreshCloudOuter.hidden=currentTab!=='cloud'||$('panel-cloud').hidden||typing;
 }
 // The cloud iframe has no independent scrollbar on iPhone. An edit click in
 // that frame must move the parent CRM window to the real note input instead.
@@ -937,6 +944,7 @@ backToTop.onclick=()=>{
  window.scrollTo({top:0,behavior:reduced?'instant':'smooth'});
 };
 window.addEventListener('scroll',updateBackToTop,{passive:true});
+window.visualViewport?.addEventListener('resize',updateBackToTop,{passive:true});
 window.addEventListener('pageshow',()=>{
  updateBackToTop();
  if(currentTab==='cloud')queueCloudSize();
