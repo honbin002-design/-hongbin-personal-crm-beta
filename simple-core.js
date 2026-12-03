@@ -887,7 +887,7 @@ function observeCloudSize(){
  if(!observedCloudFocus.has(doc)){
   observedCloudFocus.add(doc);
   doc.addEventListener('focusin',updateBackToTop);
-  doc.addEventListener('focusout',()=>setTimeout(updateBackToTop,0));
+  doc.addEventListener('blur',()=>setTimeout(updateBackToTop,0),true);
  }
  doc.fonts?.ready?.then(queueCloudSize).catch(()=>{});
  queueCloudSize();updateBackToTop();
