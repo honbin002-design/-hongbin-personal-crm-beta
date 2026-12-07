@@ -864,6 +864,15 @@ function renderQuickSearch(){
 }
 $('localQuickSearch').addEventListener('toggle',renderQuickSearch);
 $('localQuickQuery').oninput=()=>{clearTimeout(quickTimer);quickTimer=setTimeout(renderQuickSearch,150);};
+$('openSharedQuickSearch').onclick=()=>{
+ const query=$('localQuickQuery').value.slice(0,100);
+ $('localQuickSearch').open=false;openTab('cloud');
+ // Same-origin iframe renders authorized cached results; do not expose titles
+ // directly to the outer page or run Firestore search per keystroke.
+ const send=()=>cloudFrame.contentWindow?.postMessage({type:'HONBIN_OPEN_CACHED_WORKSPACE_SEARCH',query},location.origin);
+ send();
+ if(!cloudDocument()?.getElementById('app'))cloudFrame.addEventListener('load',send,{once:true});
+};
 for(const [id,mode] of [['localQuickRecent','recent'],['localQuickPinned','pinned']])$(id).onclick=()=>{quickMode=mode;$('localQuickQuery').value='';renderQuickSearch();};
 
 /* Input assistance: touch-friendly candidate list; users may still enter a new value. */
