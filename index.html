@@ -561,7 +561,7 @@
  new MutationObserver(compactPushStatus).observe(pushStatus,{childList:true,characterData:true,subtree:true});
  compactPushStatus();
 </script>
-<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261207-opt3').catch(()=>{}))}</script>
+<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-opt6').catch(()=>{}))}</script>
 <script>document.getElementById('openCloudBackup').addEventListener('click',()=>{document.querySelector('[data-tab="cloud"]').click();const f=document.getElementById('cloudWorkspace');try{const d=f.contentDocument,b=d.getElementById('fullCRMBackup');if(b){b.scrollIntoView({block:'center'});b.focus();}else alert('請登入雲端工作區後使用一鍵移轉備份。')}catch(e){alert('請在雲端工作區使用一鍵移轉備份。')}});</script></body></html>
 
 
