@@ -1,12 +1,68 @@
-(()=>{'use strict';
+(async()=>{'use strict';
 const KEYS={master:'hongbin_crm_master_r70',crm:'hongbin_personal_crm_v3',quotes:'hongbin_crm_formal_quotes_r73',progress:'hongbin_crm_project_progress_r72',history:'hongbin_crm_simple_project_history_r74',notes:'hongbin_crm_quick_notes_r73'};
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const norm=v=>String(v??'').toLocaleLowerCase().trim().replace(/[\s　]+/g,'');
 const uniqueId=()=>Date.now()+Math.floor(Math.random()*10000);
 const localDate=d=>{const x=d||new Date();return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
-const read=(key,fallback)=>{try{const v=JSON.parse(localStorage.getItem(key)||'null');return v??fallback}catch{return fallback}};
-const store=(key,data)=>{try{localStorage.setItem(key,JSON.stringify(data));return true}catch(e){alert('儲存失敗：可能是 Safari 儲存空間不足。請先備份，不要清除資料。\n'+e.message);return false}};
+const deviceKeys=new Set([...Object.values(KEYS),'hongbin_crm_cards_r70','hongbin_crm_erp_master_before_import_v1']);
+let idb,deviceState,draftState,quoteDraftIdentity='',persisting=false;
+const IDBnotice=msg=>alert(msg);
+try{
+ const {openLocalRecords}=await import('./crm-local-records.mjs?v=20261208-idb1');
+ idb=openLocalRecords({currentAccount:()=>quoteDraftIdentity||null});
+ deviceState=await idb.migrate();
+}catch(error){
+ const box=document.createElement('p');box.setAttribute('role','alert');
+ box.textContent=error?.message==='LEGACY_SOURCE_CHANGED'
+  ?'發現舊版分頁仍有本機修改。為避免覆蓋，暫停本機編輯；原資料未清除。請先關閉其他 CRM 分頁，分別保存兩份備份。'
+  :'本機資料庫尚未能安全開啟。原有資料未清除，請關閉其他 CRM 頁面後重開。';
+ const download=(items,label)=>{
+  const blob=new Blob([JSON.stringify({format:'hongbin-crm-simple-localstorage',schema:1,exportedAt:new Date().toISOString(),data:items})],{type:'application/json'});
+  const url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download='鴻繽CRM_'+label+'_'+localDate()+'.json';
+  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ };
+ if(idb){
+  const recover=document.createElement('button');recover.type='button';recover.textContent='下載新版資料庫備份';
+  recover.onclick=async()=>{try{const snapshot=await idb.snapshot();if(!snapshot.revision)throw Error('未找到新版資料');download(snapshot.records,'新版');}catch(e){alert('新版備份未能建立：'+e.message);}};
+  box.append(' ',recover);
+ }
+ const older=document.createElement('button');older.type='button';older.textContent='下載舊版裝置備份';
+ older.onclick=()=>{try{const values={};for(const k of deviceKeys){const v=localStorage.getItem(k);if(v!==null)values[k]=v;}download(values,'舊版');}catch(e){alert('舊版備份未能建立：'+e.message);}};
+ const shared=document.createElement('a');shared.href='/honbin-crm-auth-test/workspace-v2.html';shared.textContent='開啟雲端共用工作區';
+ box.append(' ',older,' ',shared);document.body.prepend(box);return;
+}
+const raw=k=>deviceKeys.has(k)?(deviceState.records[k]??null):
+ k==='honbin-quote-draft-v1:'+quoteDraftIdentity&&quoteDraftIdentity?(draftState?.records[k]??null):localStorage.getItem(k);
+const read=(key,fallback)=>{try{const v=JSON.parse(raw(key)||'null');return v??fallback}catch{return fallback}};
+async function saveRaw(changes,display=true){
+ if(persisting){if(display)IDBnotice('正在儲存先前的操作，請稍後重試。');return false;}
+ persisting=true;
+ try{
+   const saved=await idb.commit({revision:deviceState.revision,changes,deltaOnly:true});
+   const records={...deviceState.records};
+   for(const [k,raw] of Object.entries(saved.changes)){if(raw===null)delete records[k];else records[k]=raw;}
+   deviceState={revision:saved.revision,records};return true;
+ }
+ catch(e){if(e.message==='LOCAL_REVISION_CONFLICT')try{deviceState=await idb.snapshot();}catch{}
+    if(display)IDBnotice('儲存沒有完成。請保留輸入內容；若另一個 CRM 頁面已修改資料，請重新開啟後再編輯。');return false;}
+ finally{persisting=false;}
+}
+const store=(key,data)=>saveRaw({[key]:JSON.stringify(data)});
+window.honbinLocalCalendarData={
+ read:()=>read(KEYS.crm,{}),
+ save:async value=>{if(!await store(KEYS.crm,value))throw Error('CRM_LOCAL_DB_WRITE_NOT_CONFIRMED');}
+};
+document.dispatchEvent(new Event('honbin-local-calendar-ready'));
+let draftTail=Promise.resolve();
+function changeQuoteDraft(account,key,value){
+ const operation=draftTail.catch(()=>{}).then(async()=>{
+  if(account!==quoteDraftIdentity||!draftState)throw Error('DRAFT_ACCOUNT_CHANGED');
+  draftState=await idb.commit({revision:draftState.revision,changes:{[key]:value},account});
+ });
+ draftTail=operation;return operation;
+}
 const getMaster=()=>{const m=read(KEYS.master,{});return {...m,customers:Array.isArray(m.customers)?m.customers:[],products:Array.isArray(m.products)?m.products:[],suppliers:Array.isArray(m.suppliers)?m.suppliers:[]}};
 const getCRM=()=>{const d=read(KEYS.crm,{});return {...d,customers:Array.isArray(d.customers)?d.customers:[],projects:Array.isArray(d.projects)?d.projects:[],todos:Array.isArray(d.todos)?d.todos:[]}};
 const getQuotes=()=>{const q=read(KEYS.quotes,[]);return Array.isArray(q)?q:[]};
@@ -148,7 +204,7 @@ function goBackView(){
  updateFloatingBack();
 }
 
-function openTab(tab,{localPrivate=false,backupTools=false,privateBackup=false}={}){if(currentTab==='quotes'&&tab!=='quotes')saveQuoteLocalDraft();privateNoteHostMode=tab==='cloud'&&localPrivate;backupHostMode=tab==='cloud'&&backupTools;privateBackupMode=backupHostMode&&privateBackup;recordView=null;recordTrail=[];editorFromRecord=null;customerDetailEditing=false;creatingNote=false;$('noteEditor').hidden=true;$('recordDetail').hidden=true;$('floatingGoBack').hidden=true;document.querySelectorAll('.panel').forEach(p=>p.classList.remove('is-editing'));if(!['home','search','quotes','customers','calendar','projects','suppliers','products','notes','cloud','backup','settings'].includes(tab))tab='quotes';currentTab=tab;document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-selected',String(b.dataset.tab===tab))});document.querySelectorAll('.panel').forEach(p=>p.hidden=p.id!=='panel-'+tab);if(tab==='home')requestHomeSummary();if(tab==='quotes')renderQuotes();if(tab==='customers'){ $('customerListCard').hidden=false; $('customer360').hidden=true; customer360Name=null; renderCustomers() }if(tab==='calendar')renderCalendar();if(tab==='projects')renderProjects();if(tab==='suppliers')renderSuppliers();if(tab==='products')renderProducts();if(tab==='notes')renderNotes();if(tab==='cloud'){const frame=$('cloudWorkspace');if(!frame.getAttribute('src'))frame.src=frame.dataset.src;else queueCloudSize();syncPrivateNoteHost();}if(tab==='backup')renderStorage();if(tab==='settings')$('calendarExportSelectedDate').textContent='目前選定日期：'+selectedDate+'（可在待辦日曆切換）';window.scrollTo({top:0,behavior:'instant'});updateFloatingBack();updateBackToTop()}
+function openTab(tab,{localPrivate=false,backupTools=false,privateBackup=false}={}){if(currentTab==='quotes'&&tab!=='quotes')saveQuoteLocalDraft();privateNoteHostMode=tab==='cloud'&&localPrivate;backupHostMode=tab==='cloud'&&backupTools;privateBackupMode=backupHostMode&&privateBackup;recordView=null;recordTrail=[];editorFromRecord=null;customerDetailEditing=false;creatingNote=false;$('noteEditor').hidden=true;$('recordDetail').hidden=true;$('floatingGoBack').hidden=true;document.querySelectorAll('.panel').forEach(p=>p.classList.remove('is-editing'));if(!['home','search','quotes','customers','calendar','projects','suppliers','products','notes','cloud','backup','settings'].includes(tab))tab='quotes';currentTab=tab;document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-selected',String(b.dataset.tab===tab))});document.querySelectorAll('.panel').forEach(p=>p.hidden=p.id!=='panel-'+tab);if(tab==='home')requestHomeSummary();if(tab==='quotes')renderQuotes();if(tab==='customers'){ $('customerListCard').hidden=false; $('customer360').hidden=true; customer360Name=null; renderCustomers() }if(tab==='calendar')renderCalendar();if(tab==='projects')renderProjects();if(tab==='suppliers')renderSuppliers();if(tab==='products')renderProducts();if(tab==='notes')renderNotes();if(tab==='cloud'){const frame=$('cloudWorkspace');if(!frame.getAttribute('src'))frame.src=frame.dataset.src;else observeCloudSize();syncPrivateNoteHost();}if(tab==='backup')renderStorage();if(tab==='settings')$('calendarExportSelectedDate').textContent='目前選定日期：'+selectedDate+'（可在待辦日曆切換）';window.scrollTo({top:0,behavior:'instant'});updateFloatingBack();updateBackToTop()}
 function customerEntries(){const m=getMaster().customers,c=getCRM().customers,map=new Map();m.forEach(x=>{const key=norm(x.name);if(key)map.set(key,{...x,legacyId:c.find(v=>norm(v.name)===key)?.id})});c.forEach(x=>{const key=norm(x.name);if(key&&!map.has(key))map.set(key,{name:x.name,legacyId:x.id})});return [...map.values()].sort((a,b)=>String(a.name).localeCompare(String(b.name),'zh-Hant'))}
 function datalist(id,values){const n=$(id);if(!n)return;n.replaceChildren(...[...new Set(values.filter(Boolean).map(x=>String(x).trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-Hant')).map(s=>{const o=document.createElement('option');o.value=s;return o}))}
 function fillCustomerNames(){
@@ -164,21 +220,18 @@ function customerInfo(c){return [c.contact,c.mobile,c.tel,c.address].filter(Bool
 // ── Customer ──
 function renderCustomers(){fillCustomerNames();const q=norm(field('customerSearch'));const list=customerEntries().filter(c=>!q||norm([c.name,c.contact,c.tel,c.mobile,c.address,c.taxId].join(' ')).includes(q));$('customerList').innerHTML=list.length?list.map(c=>'<div class="listItem"><div class="listTitle">'+esc(c.name)+'</div><div class="sub">'+esc(customerInfo(c)||'尚未填寫聯絡資訊')+'</div><div class="actions"><button type="button" class="secondary" data-customer="'+esc(c.name)+'">客戶完整資料</button></div></div>').join(''):htmlListEmpty('目前沒有符合的客戶');}
 function editCustomer(name){editCustomerName=name||null;const c=customerByName(name)||{};editCustomerCrmId=c.legacyId??null;const map={cuName:'name',cuTax:'taxId',cuContact:'contact',cuMobile:'mobile',cuTel:'tel',cuFax:'fax',cuAddress:'address',cuEmail:'email'};for(const [id,key] of Object.entries(map))$(id).value=c[key]||'';$('customerEditorTitle').textContent=name?'編輯客戶':'新增客戶';if(name&&!$('customer360').hidden){customerDetailEditing=true;$('customer360').hidden=true;$('panel-customers').classList.add('is-editing')} $('customerEditor').hidden=false;$('customerEditor').scrollIntoView({block:'start',behavior:'smooth'})}
-function saveCustomer(){const name=field('cuName'),m=getMaster(),crm=getCRM();if(!name){alert('請填寫公司名稱');return}
+async function saveCustomer(){const name=field('cuName'),m=getMaster(),crm=getCRM();if(!name){alert('請填寫公司名稱');return}
  const collision=customerEntries().some(c=>norm(c.name)===norm(name)&&norm(c.name)!==norm(editCustomerName));if(collision){alert('此客戶已存在，請直接編輯原有資料');return}
  if(editCustomerName&&norm(editCustomerName)!==norm(name)&&!confirm('更改公司名稱不會修改歷史報價上的公司名稱。確定繼續？'))return;
  const values={name,taxId:field('cuTax'),contact:field('cuContact'),mobile:field('cuMobile'),tel:field('cuTel'),fax:field('cuFax'),address:field('cuAddress'),email:field('cuEmail')};
  const mi=m.customers.findIndex(c=>norm(c.name)===norm(editCustomerName||name));if(mi>=0)m.customers[mi]={...m.customers[mi],...values};else m.customers.push(values);
  const ci=crm.customers.findIndex(c=>(editCustomerCrmId!=null&&String(c.id)===String(editCustomerCrmId))||norm(c.name)===norm(editCustomerName||name));if(ci>=0)crm.customers[ci]={...crm.customers[ci],name};else crm.customers.push({id:uniqueId(),name});
- // Two different localStorage records; retain both originals if either write fails.
- const previousM=localStorage.getItem(KEYS.master),previousC=localStorage.getItem(KEYS.crm);
- if(!store(KEYS.master,m))return;
- if(!store(KEYS.crm,crm)){try{if(previousM===null)localStorage.removeItem(KEYS.master);else localStorage.setItem(KEYS.master,previousM)}catch{}return}
+ if(!await saveRaw({[KEYS.master]:JSON.stringify(m),[KEYS.crm]:JSON.stringify(crm)}))return;
  const wasViewingDetail=!$('customer360').hidden;editCustomerName=null;editCustomerCrmId=null;$('customerEditor').hidden=true;renderCustomers();if(wasViewingDetail||customerDetailEditing){ customerDetailEditing=false;$('panel-customers').classList.remove('is-editing');showCustomer360(name);updateFloatingBack() }toast('客戶資料已儲存')}
 // Local unsent drafts are distinct from formal R73 records and isolated by the
 // actor verified on the CRM iframe. Unverified devices can still use the old
 // quote workflow; they do not gain access to a retained draft.
-let quoteDraftIdentity='',quoteEditorIdentity='',quoteEditorDirty=false,quoteDraftInUse=false,quoteEditBaseline=null;
+let quoteEditorIdentity='',quoteEditorDirty=false,quoteDraftInUse=false,quoteEditBaseline=null;
 const quoteUid=/^[A-Za-z0-9_-]{1,150}$/;
 const quoteDraftKey=()=>quoteDraftIdentity?'honbin-quote-draft-v1:'+quoteDraftIdentity:null;
 function quoteDraft(){
@@ -188,7 +241,7 @@ function quoteDraft(){
 function renderQuoteDraftButtons(){
  const has=!!quoteDraft();$('resumeQuoteLocalDraft').hidden=!has;$('discardQuoteLocalDraft').hidden=!has;
 }
-function saveQuoteLocalDraft(){
+async function saveQuoteLocalDraft(){
  if(!quoteEditorDirty||$('quoteEditor').hidden||currentTab!=='quotes')return;
  const key=quoteDraftKey(),status=$('quoteLocalDraftStatus');
  if(!key||quoteEditorIdentity!==quoteDraftIdentity){status.textContent='帳號未核對，草稿暫留這個畫面；正式報價仍可照原方式儲存。';return;}
@@ -197,7 +250,7 @@ function saveQuoteLocalDraft(){
  try{
   const raw=JSON.stringify(value);
   if(raw.length>150000)throw Error('DRAFT_LIMIT');
-  localStorage.setItem(key,raw);quoteDraftInUse=true;status.textContent='未儲存的報價已留在本機，不是正式報價。';
+  await changeQuoteDraft(quoteDraftIdentity,key,raw);quoteDraftInUse=true;status.textContent='未儲存的報價已留在本機，不是正式報價。';
  }catch{status.textContent='草稿未能存入本機，請先保留畫面。';}
  renderQuoteDraftButtons();
 }
@@ -211,9 +264,9 @@ function resumeQuoteLocalDraft(){
  quoteEditorDirty=true;quoteDraftInUse=true;
  $('quoteLocalDraftStatus').textContent='已恢復本機草稿；正式報價未變更。';
 }
-function discardQuoteLocalDraft(){
+async function discardQuoteLocalDraft(){
  const key=quoteDraftKey();if(!key)return false;
- try{localStorage.removeItem(key);renderQuoteDraftButtons();return true}catch{return false;}
+ try{await changeQuoteDraft(quoteDraftIdentity,key,null);renderQuoteDraftButtons();return true}catch{return false;}
 }
 // ── Formal quotations (compatible with R73 snapshots) ──
 function nextQuoteNo(){const prefix='Q'+localDate().replaceAll('-','')+'-';const used=new Set(getQuotes().map(x=>norm(x.fields?.qdNo)));for(let i=1;i<=9999;i++){const v=prefix+String(i).padStart(3,'0');if(!used.has(norm(v)))return v}return prefix+String(uniqueId())}
@@ -237,8 +290,8 @@ function copyViewedQuote(){
 }
 function quoteData(){const fields={};QUOTE_FIELDS.forEach(k=>fields[k]=field(k));return {fields,items:collectItems()}}
 function validateQuote(x){if(!x.fields.qdCustomer){alert('請輸入報價客戶');return false}if(!x.fields.qdNo){alert('請輸入報價編號');return false}if(!x.items.some(i=>i.name)){alert('請至少輸入一個品項');return false}if(x.items.some(i=>!Number.isFinite(i.qty)||i.qty<=0||!Number.isFinite(Number(i.price||0))||Number(i.price||0)<0)){alert('數量需大於 0，單價不可為負數');return false}return true}
-function saveQuote(){const data=quoteData();if(!validateQuote(data))return;const list=getQuotes(),i=list.findIndex(x=>editQuoteId!=null&&String(x.id)===String(editQuoteId));const duplicate=list.some((x,j)=>j!==i&&norm(x.fields?.qdNo)===norm(data.fields.qdNo));if(duplicate&&(i<0||norm(list[i]?.fields?.qdNo)!==norm(data.fields.qdNo))){alert('報價編號已存在。為保護舊資料，請使用不同編號。');return}
- const existing=i>=0?list[i]:null;if(editQuoteId!=null&&(!existing||JSON.stringify(existing)!==quoteEditBaseline)){toast('正式報價已變動，未覆蓋；請重新開啟。');return;}const next={...(existing||{}),id:existing?.id??uniqueId(),fields:data.fields,items:data.items};if(i>=0)list[i]=next;else list.unshift(next);if(!store(KEYS.quotes,list))return;editQuoteId=next.id;quoteEditBaseline=JSON.stringify(next);if(quoteDraftInUse&&quoteEditorDirty&&quoteEditorIdentity===quoteDraftIdentity)discardQuoteLocalDraft();quoteEditorDirty=false;$('quoteLocalDraftStatus').textContent='';renderQuotes();toast('正式報價已儲存');if(quickSession?.kind==='quote'){finishQuick();return;}if(editorFromRecord?.kind==='quote')finishRecordEdit(next.id)}
+async function saveQuote(){const data=quoteData();if(!validateQuote(data))return;const list=getQuotes(),i=list.findIndex(x=>editQuoteId!=null&&String(x.id)===String(editQuoteId));const duplicate=list.some((x,j)=>j!==i&&norm(x.fields?.qdNo)===norm(data.fields.qdNo));if(duplicate&&(i<0||norm(list[i]?.fields?.qdNo)!==norm(data.fields.qdNo))){alert('報價編號已存在。為保護舊資料，請使用不同編號。');return}
+ const existing=i>=0?list[i]:null;if(editQuoteId!=null&&(!existing||JSON.stringify(existing)!==quoteEditBaseline)){toast('正式報價已變動，未覆蓋；請重新開啟。');return;}const next={...(existing||{}),id:existing?.id??uniqueId(),fields:data.fields,items:data.items};if(i>=0)list[i]=next;else list.unshift(next);if(!await store(KEYS.quotes,list))return;editQuoteId=next.id;quoteEditBaseline=JSON.stringify(next);if(quoteDraftInUse&&quoteEditorDirty&&quoteEditorIdentity===quoteDraftIdentity)await discardQuoteLocalDraft();quoteEditorDirty=false;$('quoteLocalDraftStatus').textContent='';renderQuotes();toast('正式報價已儲存');if(quickSession?.kind==='quote'){finishQuick();return;}if(editorFromRecord?.kind==='quote')finishRecordEdit(next.id)}
 /* R73 confirmed paper markup; originally in rollback branch (five columns, unchanged business wording). */
 const LEGACY_QUOTE_PAPER="<div class=\"quote-paper\" >\n      <div class=\"q-letterhead\"><img class=\"q-letterhead-img\" src=\"quote-letterhead-20261112-v3.png\" alt=\"鴻繽科技原始公司報價抬頭\"></div>\n      <div class=\"q-title\">報價單</div>\n      <div class=\"q-party\">\n        <div><div class=\"q-party-row\"><span class=\"q-party-label\">Messers.</span><b id=\"qpCustomer\"></b></div><div class=\"q-party-row\"><span></span><span>TEL： <span id=\"qpTel\"></span></span></div><div class=\"q-party-row\"><span></span><span>FAX： <span id=\"qpFax\"></span></span></div></div>\n        <div><div>NO： <span id=\"qpNo\"></span></div><div>DATE： <span id=\"qpDate\"></span></div><div>聯絡人： <span id=\"qpContact\"></span></div></div>\n      </div>\n      <table class=\"q-table\"><thead><tr><th>品名</th><th>品號</th><th>規格</th><th>單價 (NT)</th><th>MOQ</th></tr></thead><tbody id=\"qpItems\"></tbody></table>\n      <div class=\"q-terms\">交貨日期：<span id=\"qpDelivery\"></span><br>付款條件：<span id=\"qpPayment\"></span><br>交貨地點：<span id=\"qpPlace\"></span><br>有效期限：<span id=\"qpValid\"></span><br>單筆交易未滿伍仟元整需自行負擔運費<br>報價單價格不含 5% 營業稅</div>\n      <div class=\"q-notes\">備　註：<br><span id=\"qpNotes\"></span></div>\n      <div class=\"q-sales\">業務代表：　<span id=\"qpSales\"></span> <span id=\"qpSalesTel\"></span></div>\n    </div>";
 function quoteSheets(data){
@@ -329,8 +382,8 @@ function renderTodos(){
  $('todoList').innerHTML=(day.length?day.map(item).join(''):htmlListEmpty('當天沒有待辦'))+(undated.length?'<h3>尚未安排日期的待辦（'+undated.length+'）</h3><div class="muted">舊版未填日期的待辦仍保留，可按修改安排日期。</div>'+undated.map(item).join(''):'');
 }
 function editTodo(id){const t=id==null?null:todoItems().find(x=>String(x.id)===String(id));editTodoId=t?.id??null;$('tDate').value=t?.date||selectedDate;$('tTime').value=t?.time||'';$('tCustomer').value=t?linkedTodoCustomer(t):'';$('tText').value=t?.text||'';$('tNotes').value=t?.notes||'';$('tDone').checked=!!t?.done;$('panel-calendar').classList.add('is-editing');$('todoEditor').hidden=false;$('todoEditor').scrollIntoView({behavior:'smooth',block:'start'})}
-function saveTodo(){const text=field('tText'),date=field('tDate');if(!text||!date){alert('請輸入待辦日期與內容');return}const d=getCRM(),i=d.todos.findIndex(x=>editTodoId!=null&&String(x.id)===String(editTodoId)),old=i>=0?d.todos[i]:null,next={...(old||{}),id:old?.id??uniqueId(),text,date,time:field('tTime'),customerName:field('tCustomer'),customerId:field('tCustomer')?customerId(field('tCustomer')):null,notes:field('tNotes'),done:$('tDone').checked};if(i>=0)d.todos[i]=next;else d.todos.unshift(next);if(!store(KEYS.crm,d))return;selectedDate=date;monthDate=new Date(date+'T12:00:00');$('todoEditor').hidden=true;$('panel-calendar').classList.remove('is-editing');renderCalendar();toast('待辦已儲存');if(editorFromRecord?.kind==='todo')finishRecordEdit(next.id)}
-function toggleTodo(id,checked){const d=getCRM(),t=d.todos.find(x=>String(x.id)===String(id));if(!t)return;t.done=checked;if(store(KEYS.crm,d))renderCalendar()}
+async function saveTodo(){const text=field('tText'),date=field('tDate');if(!text||!date){alert('請輸入待辦日期與內容');return}const d=getCRM(),i=d.todos.findIndex(x=>editTodoId!=null&&String(x.id)===String(editTodoId)),old=i>=0?d.todos[i]:null,next={...(old||{}),id:old?.id??uniqueId(),text,date,time:field('tTime'),customerName:field('tCustomer'),customerId:field('tCustomer')?customerId(field('tCustomer')):null,notes:field('tNotes'),done:$('tDone').checked};if(i>=0)d.todos[i]=next;else d.todos.unshift(next);if(!await store(KEYS.crm,d))return;selectedDate=date;monthDate=new Date(date+'T12:00:00');$('todoEditor').hidden=true;$('panel-calendar').classList.remove('is-editing');renderCalendar();toast('待辦已儲存');if(editorFromRecord?.kind==='todo')finishRecordEdit(next.id)}
+async function toggleTodo(id,checked){const d=getCRM(),t=d.todos.find(x=>String(x.id)===String(id));if(!t)return;t.done=checked;if(await store(KEYS.crm,d))renderCalendar()}
 // ── Project ──
 const STAGES=['進行中','已成交','暫停','結案','取消'],PROGRESS=['','初步接洽','需求確認','送樣中','客戶測試中','報價中','待客戶確認','待採購確認','成交準備'];
 function projectProgress(p){const prog=getProgress();return prog[p.id]||prog[p.name]||{}}
@@ -358,12 +411,11 @@ function readableHistoryTime(value){
 }
 function renderHistory(id){const list=getHist()[id]||[];const original=getCRM().projects.find(p=>String(p.id)===String(id));const legacy=original?projectProgress(original):{};const oldNote=legacy?.note?'<div class="note"><strong>既有進度註記（舊版資料）</strong><div>'+esc(legacy.note)+'</div></div>':'';$('projectHistory').innerHTML=oldNote+(list.length?list.slice().reverse().map(h=>'<div class="note"><strong>'+esc(readableHistoryTime(h.date))+'</strong><div>'+esc(h.note)+'</div><div class="sub">階段：'+esc(h.stage)+'｜進度：'+esc(h.progress||'未設定')+'</div></div>').join(''):oldNote?'':htmlListEmpty('尚無追蹤紀錄'))}
 function editProject(id){const p=id==null?null:getCRM().projects.find(x=>String(x.id)===String(id));editProjectId=p?.id??null;const pr=p?projectProgress(p):{};$('pName').value=p?.name||'';$('pCustomer').value=p?projectCustomerName(p):'';$('pOwner').value=p?.owner||'';$('pFollowDate').value=p?.followDate||'';for(const node of $('pStage').querySelectorAll('option[data-legacy]'))node.remove();for(const node of $('pProgress').querySelectorAll('option[data-legacy]'))node.remove();const stage=p?.stage||'進行中';if(!STAGES.includes(stage)){const old=document.createElement('option');old.dataset.legacy='1';old.value=stage;old.textContent='舊階段：'+stage;$('pStage').appendChild(old)}$('pStage').value=stage;const progress=pr.progress||p?.progress||'';if(!PROGRESS.includes(progress)){const opt=document.createElement('option');opt.dataset.legacy='1';opt.value=progress;opt.textContent='舊進度：'+progress;$('pProgress').appendChild(opt)}$('pProgress').value=progress;$('pNote').value='';$('projectEditorTitle').textContent=p?'專案追蹤':'新增專案';renderHistory(p?.id??'new');$('projectEditor').hidden=false;$('projectEditor').scrollIntoView({behavior:'smooth',block:'start'})}
-function saveProject(){const name=field('pName');if(!name){alert('請輸入專案名稱');return}const crm=getCRM(),i=crm.projects.findIndex(p=>editProjectId!=null&&String(p.id)===String(editProjectId)),old=i>=0?crm.projects[i]:null;const nameOf=field('pCustomer'),pr=field('pProgress'),stage=field('pStage'),note=field('pNote'),id=old?.id??uniqueId();
+async function saveProject(){const name=field('pName');if(!name){alert('請輸入專案名稱');return}const crm=getCRM(),i=crm.projects.findIndex(p=>editProjectId!=null&&String(p.id)===String(editProjectId)),old=i>=0?crm.projects[i]:null;const nameOf=field('pCustomer'),pr=field('pProgress'),stage=field('pStage'),note=field('pNote'),id=old?.id??uniqueId();
  const next={...(old||{}),id,name,customerId:customerId(nameOf),customerName:nameOf,owner:field('pOwner'),followDate:field('pFollowDate'),stage};
  if(i>=0)crm.projects[i]=next;else crm.projects.unshift(next);
  const progress=getProgress(),hist=getHist();const existingProgress=progress[id]||progress[old?.name]||{};const hadChange=!old||note||old.name!==name||projectCustomerName(old)!==nameOf||old.owner!==next.owner||old.stage!==stage||(old.followDate||'')!==next.followDate||(existingProgress.progress||old.progress||'')!==pr;progress[id]={...existingProgress,progress:pr,note:existingProgress.note||''};if(hadChange){hist[id]=[...(hist[id]||[]),{id:uniqueId(),date:new Date().toISOString(),note:note||(!old?'建立專案':'更新專案資料、階段或追蹤日期'),stage,progress:pr,followDate:next.followDate}]}
- // If writing one of the related keys fails, restore all from snapshots.
- const changes=[[KEYS.crm,crm],[KEYS.progress,progress],[KEYS.history,hist]],snapshots=changes.map(([k])=>localStorage.getItem(k));try{for(const [k,v] of changes)localStorage.setItem(k,JSON.stringify(v))}catch(e){changes.forEach(([k],idx)=>{try{snapshots[idx]===null?localStorage.removeItem(k):localStorage.setItem(k,snapshots[idx])}catch{}});alert('專案儲存失敗，已嘗試回復先前資料。請備份後確認儲存空間。');return}
+ if(!await saveRaw({[KEYS.crm]:JSON.stringify(crm),[KEYS.progress]:JSON.stringify(progress),[KEYS.history]:JSON.stringify(hist)}))return;
  editProjectId=id;$('projectEditor').hidden=true;renderProjects();toast('專案已儲存，追蹤紀錄已保留');if(editorFromRecord?.kind==='project')finishRecordEdit(id)}
 
 // Only these nine CRM-owned localStorage keys may be deleted.
@@ -380,7 +432,7 @@ function selectedResetKeys(){
 }
 function expectedResetPhrase(){return field('resetScope')==='all'?'清除所有資料':field('resetScope')==='master'?'清除主資料':''}
 function renderResetPreview(){
- const scope=field('resetScope'),keys=selectedResetKeys(),present=keys.filter(k=>localStorage.getItem(k)!==null);
+ const scope=field('resetScope'),keys=selectedResetKeys(),present=keys.filter(k=>raw(k)!==null);
  const m=getMaster(),crm=getCRM();
  const lines=['將清除：'+(scope==='all'?'全部已知 CRM 文字資料':'主資料')+
   '（目前存在 '+present.length+' 個資料項目）',
@@ -401,23 +453,20 @@ function resetScopeChange(){
  $('resetPhrase').placeholder=expectedResetPhrase()||'先選擇清除範圍';
  renderResetPreview();updateResetReady();
 }
-function clearCrmData(){
+async function clearCrmData(){
  const scope=field('resetScope'),keys=selectedResetKeys(),phrase=expectedResetPhrase();
  if(!keys.length||!$('resetBackupConfirmed').checked||$('resetPhrase').value.trim()!==phrase){
   $('resetStatus').textContent='未符合備份及文字確認條件；沒有清除任何資料。';return;
  }
- const present=keys.filter(k=>localStorage.getItem(k)!==null);
+ const present=keys.filter(k=>raw(k)!==null);
  const label=scope==='all'?'全部 CRM 已知文字資料（含報價／專案／待辦）':'CRM 主資料（供應商／產品／客戶主檔／價格）';
  if(!confirm('第一步確認：即將清除這台 iPhone 的「'+label+'」。\n目前有 '+present.length+' 個資料項目。已保存 CRM 備份嗎？'))return;
  if(!confirm('最後確認：將永久清除「'+label+'」。\n若沒有外部備份，相關資料將無法恢復。確定執行嗎？'))return;
- const original=present.map(k=>[k,localStorage.getItem(k)]);
- try{
-  for(const key of present)localStorage.removeItem(key);
-  if(present.some(key=>localStorage.getItem(key)!==null))throw Error('仍有資料無法清除');
- }catch(e){
-  for(const [key,value] of original){try{localStorage.setItem(key,value)}catch{}}
-  $('resetStatus').textContent='清除未完成，已嘗試還原原有資料：'+String(e.message||e);return;
- }
+ if(persisting){$('resetStatus').textContent='正在保存其他資料，未執行清除。';return;}
+ persisting=true;
+ try{deviceState=await idb.clearDevice({revision:deviceState.revision,keys});}
+ catch{$('resetStatus').textContent='清除未確認完成。請保留備份，重開 CRM 核對，不要清除 Safari 資料。';return;}
+ finally{persisting=false;}
  erpPending=null;$('resetCrmData').disabled=true;
  alert('已清除 '+present.length+' 個本機 CRM 資料項目。\n其他網站／專案資料未清除。\n下一步請到「備份」選擇 ERP 主資料 JSON，按預覽後重新匯入。');
  location.reload();
@@ -470,7 +519,7 @@ function cancelNote(){
  creatingNote=false;editNoteId=null;$('noteEditor').hidden=true;
  $('panel-notes').classList.remove('is-editing');updateFloatingBack();
 }
-function saveNote(){
+async function saveNote(){
  const title=field('noteTitle'),content=field('noteContent');
  if(!content){alert('請填寫隨手記內容');$('noteContent').focus();return}
  if(content.length>30000){alert('單則隨手記不能超過 30,000 字，請分成數則保存');return}
@@ -479,32 +528,42 @@ function saveNote(){
  const old=i<0?null:list[i],now=new Date().toISOString(),id=old?.id??uniqueId();
  const next={...(old||{}),id,title,content,createdAt:old?.createdAt||now,updatedAt:now};
  if(i<0)list.push(next);else list[i]=next;
- if(!store(KEYS.notes,list))return;
+ if(!await store(KEYS.notes,list))return;
  editNoteId=null;creatingNote=false;
  $('noteEditor').hidden=true;$('panel-notes').classList.remove('is-editing');
  renderNotes();toast(old?'隨手記已更新':'隨手記已儲存');
  if(editorFromRecord?.kind==='note')finishRecordEdit(id);
  else showRecord('note',id);
 }
-function deleteViewedNote(){
+async function deleteViewedNote(){
  if(recordView?.kind!=='note')return;
  const id=recordView.key,list=getNotes(true),note=list.find(n=>!n.deletedAt&&String(n.id)===id);
  if(!note){alert('這則隨手記已不存在');return}
  if(!confirm('將這則隨手記「'+noteHeading(note)+'」移到回收筒？可以從回收筒復原。'))return;
- if(!store(KEYS.notes,list.map(n=>String(n.id)===id?{...n,deletedAt:new Date().toISOString()}:n)))return;
+ if(!await store(KEYS.notes,list.map(n=>String(n.id)===id?{...n,deletedAt:new Date().toISOString()}:n)))return;
  toast('已移到本機回收筒');goBackView();
 }
-function restoreQuickNote(id){
+async function restoreQuickNote(id){
  const list=getNotes(true);if(!list.some(n=>String(n.id)===id&&n.deletedAt))return;
  const clean=list.map(n=>{if(String(n.id)!==id)return n;const {deletedAt,...rest}=n;return rest;});
- if(store(KEYS.notes,clean)){renderNotes();toast('已復原隨手記');}
+ if(await store(KEYS.notes,clean)){renderNotes();toast('已復原隨手記');}
 }
 
 // ── Local backup and careful restore ──
-function renderStorage(){try{const keys=Object.keys(localStorage).filter(k=>k.startsWith('hongbin_'));$('storageStatus').textContent='本機儲存狀態：可使用｜目前找到 '+keys.length+' 個 CRM 資料項目'}catch{$('storageStatus').textContent='無法讀取本機儲存，請勿繼續輸入資料'}}
+async function renderStorage(){
+ const el=$('storageStatus');
+ try{
+  const snapshot=await idb.snapshot(),items=Object.values(snapshot.records),enc=new TextEncoder();
+  const bytes=items.reduce((sum,raw)=>sum+enc.encode(raw).byteLength,0);
+  const mb=n=>(n/1048576).toFixed(1)+' MB';
+  el.textContent='IndexedDB 本機資料：'+items.length+' 類，內容約 '+mb(bytes)+'（不含附件與共用快取）。';
+  try{const info=await navigator.storage?.estimate?.();if(Number.isFinite(info?.usage)&&Number.isFinite(info?.quota))
+   el.textContent+=' 此網站總空間估算 '+mb(info.usage)+'／'+mb(info.quota)+'，不代表 Firebase 用量。';}catch{}
+ }catch{el.textContent='無法核對本機資料庫。請保留目前資料，不要清除瀏覽器儲存。';}
+}
 function downloadBlob(blob,name){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 const calendarBackupKey=k=>k==='honbin_calendar_local_todos_account_owner_v1'||k.startsWith('honbin_calendar_google_links_v1:');
-function backup(){const data={};try{for(const k of Object.keys(localStorage))if(k.startsWith('hongbin_')||calendarBackupKey(k))data[k]=localStorage.getItem(k);const archive={format:'hongbin-crm-simple-localstorage',schema:1,exportedAt:new Date().toISOString(),data};downloadBlob(new Blob([JSON.stringify(archive,null,2)],{type:'application/json;charset=utf-8'}),'鴻繽CRM備份_'+localDate()+'.json');toast('已建立備份檔，請確認存入 iPhone 檔案')}catch(e){alert('備份失敗：'+e.message)}}
+async function backup(){const data={};try{const snap=await idb.snapshot();for(const k of Object.keys(localStorage))if(!deviceKeys.has(k)&&(k.startsWith('hongbin_')||calendarBackupKey(k)))data[k]=localStorage.getItem(k);Object.assign(data,snap.records);const archive={format:'hongbin-crm-simple-localstorage',schema:1,exportedAt:new Date().toISOString(),data};downloadBlob(new Blob([JSON.stringify(archive,null,2)],{type:'application/json;charset=utf-8'}),'鴻繽CRM備份_'+localDate()+'.json');toast('已建立備份檔，請確認存入 iPhone 檔案')}catch(e){alert('備份失敗：'+e.message)}}
 function validShape(key,value){
  if(key==='honbin_calendar_local_todos_account_owner_v1'){
   if(!/^[A-Za-z0-9_-]{1,128}$/.test(value))throw new Error('日曆帳號綁定格式錯誤');
@@ -554,11 +613,15 @@ async function restore(){
  catch(e){alert('備份檔檢查未通過：'+String(e.message||e)+'。本次沒有覆蓋任何資料。');return}
  const {entries,source}=converted;
  if(!confirm('辨識到「'+source+'」，共 '+entries.length+' 個資料項目。\n還原將覆蓋相同項目的既有資料。請先確認現有資料已備份，確定繼續？'))return;
- const previous=entries.map(([key])=>localStorage.getItem(key));
- try{for(const [key,value] of entries)localStorage.setItem(key,value)}
- catch(e){
-   entries.forEach(([key],i)=>{try{previous[i]===null?localStorage.removeItem(key):localStorage.setItem(key,previous[i])}catch{}});
-   alert('還原失敗，已嘗試復原原有內容：'+e.message);return
+ const perDevice=Object.fromEntries(entries.filter(([key])=>deviceKeys.has(key)));
+ const minor=entries.filter(([key])=>!deviceKeys.has(key));
+ const previous=minor.map(([key])=>localStorage.getItem(key));
+ try{
+   for(const [key,value] of minor)localStorage.setItem(key,value);
+   if(Object.keys(perDevice).length&&!await saveRaw(perDevice,false))throw Error('IndexedDB 未確認還原');
+ }catch(e){
+   minor.forEach(([key],i)=>{try{previous[i]===null?localStorage.removeItem(key):localStorage.setItem(key,previous[i])}catch{}});
+   alert('還原未完成：'+e.message);return;
  }
  // A restored CRM snapshot must be reviewed against live Google events before
  // automatic writes resume, even if this device had an old opt-in preference.
@@ -631,12 +694,12 @@ async function previewErpData(){
    ' 款（來源外舊產品會標示待核對）\n「需確認供應商」的紀錄不會匯入。\n請先下載並保存 CRM 備份，再勾選確認。';
  }catch(e){status.textContent='驗證失敗：'+String(e.message||e)}
 }
-function applyErpData(){
+async function applyErpData(){
  if(!erpPending){alert('請先預覽有效的匯入資料');return}
  if(!$('erpBackupConfirmed').checked){alert('請先下載保存 CRM 備份，再勾選確認');return}
  let counts;try{counts=validateErpData(erpPending)}catch(e){alert(e.message);return}
  if(!confirm('確定更新這台 iPhone 的 ERP 供應商、產品、客戶及價格？\n其他客戶、報價、專案及待辦會保留；請確認備份已保存。'))return;
- const current=getMaster(),old=localStorage.getItem(KEYS.master);
+ const current=getMaster(),old=raw(KEYS.master);
  const customers=current.customers.map(c=>({...c}));
  const positions=new Map();customers.forEach((c,i)=>{const key=norm(c.name);if(key&&!positions.has(key))positions.set(key,i)});
  for(const c of erpPending.customers){
@@ -652,13 +715,9 @@ function applyErpData(){
   customerPrices:erpPending.customerPrices.map(x=>({...x})),
   erpMasterImport:{fileId:erpPending.source.fileId,fileName:erpPending.source.fileName,counts,importedAt:new Date().toISOString(),unverifiedLegacyProducts:legacy.length}};
  const snapshot='hongbin_crm_erp_master_before_import_v1';
- try{
-  if(localStorage.getItem(snapshot)===null)localStorage.setItem(snapshot,old||JSON.stringify(current));
-  localStorage.setItem(KEYS.master,JSON.stringify(next));
- }catch(e){
-  try{old===null?localStorage.removeItem(KEYS.master):localStorage.setItem(KEYS.master,old)}catch{}
-  $('erpImportStatus').textContent='匯入失敗，原始主資料保持不變：'+String(e.message||e);return;
- }
+ const changes={[KEYS.master]:JSON.stringify(next)};
+ if(raw(snapshot)===null)changes[snapshot]=old||JSON.stringify(current);
+ if(!await saveRaw(changes)){$('erpImportStatus').textContent='本機資料庫未確認寫入，沒有完成匯入。';return;}
  $('erpImportStatus').textContent='本機匯入完成：'+counts.suppliers+' 間供應商、'+counts.products+
   ' 款產品、'+counts.customers+' 筆來源客戶、'+counts.prices+' 筆客戶售價；保留 '+legacy.length+
   ' 款待核對舊產品。原報價、專案和待辦未修改。';
@@ -696,7 +755,7 @@ function editSupplier(index){
  $('supplierEditorTitle').textContent=editSupplierIndex==null?'新增供應商':'編輯供應商';
  $('supplierEditor').hidden=false;$('supplierEditor').scrollIntoView({block:'start'});
 }
-function saveSupplier(){
+async function saveSupplier(){
  const name=field('suName');if(!name){alert('請填寫供應商名稱');return}
  const m=getMaster(),idx=editSupplierIndex,duplicate=m.suppliers.some((s,i)=>i!==idx&&norm(supplierName(s))===norm(name));
  if(duplicate){alert('供應商已存在，請直接修改原資料');return}
@@ -706,7 +765,7 @@ function saveSupplier(){
   m.products.forEach(p=>{if(norm(productSupplier(p))===norm(supplierName(old)))p.supplierName=name});
   if(Array.isArray(m.customerPrices))m.customerPrices.forEach(p=>{if(norm(p.supplierName)===norm(supplierName(old)))p.supplierName=name});
  }
- if(!store(KEYS.master,m))return;
+ if(!await store(KEYS.master,m))return;
  $('supplierEditor').hidden=true;renderSuppliers();fillCustomerNames();toast('供應商已儲存');if(editorFromRecord?.kind==='supplier')finishRecordEdit(editSupplierIndex);
 }
 function formatErpPrice(v){return Number(v).toLocaleString('zh-TW',{maximumFractionDigits:2})}
@@ -748,7 +807,7 @@ function editProduct(index,customer){
  $('productEditorTitle').textContent=editProductIndex==null?'新增產品':'編輯產品';
  if(currentTab!=='products')openTab('products');$('productEditor').hidden=false;$('productEditor').scrollIntoView({block:'start'});
 }
-function saveProduct(){
+async function saveProduct(){
  const name=field('pdName');if(!name){alert('請輸入產品名稱');return}
  const m=getMaster(),idx=editProductIndex,customer=field('pdCustomer'),model=field('pdModel');
  const supplier=field('pdSupplier');
@@ -759,7 +818,7 @@ function saveProduct(){
  const old=idx==null?{}:m.products[idx]||{};
  const next={...old,name,model,spec:field('pdSpec'),supplierName:field('pdSupplier'),customerName:customer,customerId:customer?customerId(customer):null,notes:field('pdNotes')};
  if(idx==null)m.products.push(next);else m.products[idx]=next;
- if(!store(KEYS.master,m))return;
+ if(!await store(KEYS.master,m))return;
  $('productEditor').hidden=true;renderProducts();fillCustomerNames();toast('產品資料已儲存');if(editorFromRecord?.kind==='product')finishRecordEdit(editProductIndex);
 }
 function linkedTodoCustomer(t){
@@ -840,12 +899,13 @@ function rememberQuick(kind,key,record){
 }
 // Keep this index in memory only. Compare the exact current local snapshots,
  // including restore, import, clearing and another tab's synchronous writes.
+ const rawStore=raw;
  const quickDataKeys=[KEYS.master,KEYS.crm,KEYS.quotes,KEYS.notes];
  const quickToken=value=>norm(String(value??'').normalize('NFKC'));
  let quickIndexMemo=null;
  function quickSearchIndex(){
   let raw;
-  try{raw=quickDataKeys.map(k=>localStorage.getItem(k));}catch{quickIndexMemo=null;return {items:[],byId:new Map()};}
+  try{raw=quickDataKeys.map(k=>rawStore(k));}catch{quickIndexMemo=null;return {items:[],byId:new Map()};}
   if(quickIndexMemo&&raw.every((value,i)=>value===quickIndexMemo.raw[i]))return quickIndexMemo;
   const [master,crm,quotes,notes]=raw.map(value=>{try{return JSON.parse(value);}catch{return null;}});
   const list=value=>Array.isArray(value)?value:[];
@@ -1163,10 +1223,10 @@ window.addEventListener('message',event=>{
  }
  if(data.type==='HONBIN_GLOBAL_RETURN'&&searchRecordOpen){backToGlobalSearch();return;}
  if(data.id!==quickSession?.id)return;
- if(data.type==='HONBIN_QUICK_READY'){quickSession.ready=true;$('quickBridgeStatus').hidden=true;$('quickBridgeCancel').hidden=true;}
+ if(data.type==='HONBIN_QUICK_READY'){observeCloudSize();quickSession.ready=true;$('quickBridgeStatus').hidden=true;$('quickBridgeCancel').hidden=true;}
  if(data.type==='HONBIN_QUICK_FINISHED')finishQuick();
 });
-window.addEventListener('message',event=>{
+window.addEventListener('message',async event=>{
  if(event.source!==cloudFrame.contentWindow||event.origin!==location.origin||event.data?.type!=='HONBIN_QUOTE_DRAFT_IDENTITY'||event.data.version!==1)return;
  const incoming=typeof event.data.uid==='string'&&quoteUid.test(event.data.uid)?event.data.uid:'';
  if(incoming===quoteDraftIdentity)return;
@@ -1175,7 +1235,9 @@ window.addEventListener('message',event=>{
   for(const field of QUOTE_FIELDS)$(field).value='';
   quoteEditorDirty=false;quoteDraftInUse=false;quoteEditorIdentity='';
  }
- quoteDraftIdentity=incoming;renderQuoteDraftButtons();
+ quoteDraftIdentity=incoming;draftState=null;
+ if(incoming)try{const snap=await idb.migrate(incoming);if(quoteDraftIdentity===incoming)draftState=snap;}catch{}
+ renderQuoteDraftButtons();
 });
 queryQuoteDraftIdentity();
 let privateNoteHostMode=false,privateReadyWait=0,backupHostMode=false,backupReadyWait=0,privateBackupMode=false;
@@ -1253,6 +1315,7 @@ function observeCloudSize(){
  if(typeof ResizeObserver==='function'){
   cloudResizeObserver=new ResizeObserver(queueCloudSize);
   cloudResizeObserver.observe(doc.body);
+  for(const id of ['app','ordersMount','tasksPanel','quickEntryHeader']){const element=doc.getElementById(id);if(element)cloudResizeObserver.observe(element);}
  }
  if(!observedCloudFocus.has(doc)){
   observedCloudFocus.add(doc);

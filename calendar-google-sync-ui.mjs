@@ -82,7 +82,7 @@ const buttonDisable=disabled=>{
   if($(id))$(id).disabled=disabled;
 };
 function allTodos(){
- const data=JSON.parse(localStorage.getItem(CRM_KEY)||'{}');
+ const data=window.honbinLocalCalendarData?.read()||{};
  if(!data||typeof data!=='object'||Array.isArray(data))throw Error('CRM_TODOS_INVALID');
  if(data.todos===undefined)return {...data,todos:[]}; // fresh CRM has no saved tasks yet
  if(!Array.isArray(data.todos))throw Error('CRM_TODOS_INVALID');
@@ -356,7 +356,7 @@ async function preview(){
  if(!plan.operations.length&&!plan.conflicts.length){state.baselineReady=true;autoControls()}
  safeMessage('差異預覽完成；只有再次確認後才會修改資料。異常或兩邊都修改的項目不會覆蓋。');
 }
-function saveTodoWithId(fields,eventId){
+async function saveTodoWithId(fields,eventId){
  const crm=allTodos();
  if(crm.todos.some(x=>x.honbinCalendarEventId===eventId)){
   throw Error('GOOGLE_EVENT_ALREADY_IMPORTED_STOP');
@@ -364,16 +364,18 @@ function saveTodoWithId(fields,eventId){
  let id=Date.now()+Math.floor(Math.random()*100000);
  while(crm.todos.some(x=>String(x.id)===String(id)))id++;
  crm.todos.unshift({...fields,id,done:false,honbinCalendarEventId:eventId});
- localStorage.setItem(CRM_KEY,JSON.stringify(crm));
+ if(!window.honbinLocalCalendarData)throw Error('CRM_LOCAL_DB_NOT_READY');
+ await window.honbinLocalCalendarData.save(crm);
  return crm.todos[0];
 }
-function patchTodoWithId(todoId,fields){
+async function patchTodoWithId(todoId,fields){
  const crm=allTodos(),item=crm.todos.find(x=>String(x.id)===String(todoId));
  if(!item)throw Error('CRM_TODO_REMOVED_REPREVIEW');
  // Never clear CRM's internal done or customer relationship fields.
  Object.assign(item,{text:fields.text,date:fields.date,time:fields.time,
   notes:notesWithoutCrmCustomerFooter(fields.notes,item.customerName)});
- localStorage.setItem(CRM_KEY,JSON.stringify(crm));
+ if(!window.honbinLocalCalendarData)throw Error('CRM_LOCAL_DB_NOT_READY');
+ await window.honbinLocalCalendarData.save(crm);
  return item;
 }
 async function apply({automatic=false}={}){
@@ -409,7 +411,7 @@ async function apply({automatic=false}={}){
    }else if(op.type==='IMPORT_TO_CRM'){
     const event=events.find(x=>x.id===op.eventId);
     if(!event)throw Error('GOOGLE_EVENT_REMOVED_REPREVIEW');
-    const todo=saveTodoWithId(op.fields,event.id);
+    const todo=await saveTodoWithId(op.fields,event.id);
     links[String(todo.id)]={eventId:event.id,localFingerprint:todoFingerprint(todo),
      remoteFingerprint:eventFingerprint(event)};
     storeLinks(links);
@@ -426,7 +428,7 @@ async function apply({automatic=false}={}){
    }else if(op.type==='UPDATE_CRM'){
     const event=events.find(x=>x.id===op.eventId);
     if(!event)throw Error('GOOGLE_EVENT_REMOVED_REPREVIEW');
-    const todo=patchTodoWithId(op.todoId,op.fields);
+    const todo=await patchTodoWithId(op.todoId,op.fields);
     links[String(todo.id)]={eventId:event.id,localFingerprint:todoFingerprint(todo),
      remoteFingerprint:eventFingerprint(event)};
     storeLinks(links);

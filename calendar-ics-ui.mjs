@@ -8,7 +8,7 @@ const say=(text)=>{
  banner.hidden=false;
 };
 function ownTodos(){
- const data=JSON.parse(localStorage.getItem(todoKey)||'{}');
+ const data=window.honbinLocalCalendarData?.read()||{};
  if(!Array.isArray(data?.todos))return [];
  return data.todos;
 }
