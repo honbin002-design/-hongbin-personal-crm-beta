@@ -311,7 +311,7 @@
 <body><div class="app">
 <header class="head"><h1>鴻繽科技 CRM</h1></header>
 <nav class="nav" aria-label="主要功能">
-<button type="button" data-tab="quotes" class="active">報價單</button>
+<button type="button" data-tab="cloud" class="cloudTab active">雲端記事與任務</button>
 <button type="button" data-tab="customers">客戶管理</button>
 <button type="button" data-tab="calendar">待辦日曆</button>
 <button type="button" data-tab="projects">專案追蹤</button>
@@ -320,7 +320,7 @@
 <button type="button" data-tab="notes">隨手記</button>
 <button type="button" data-tab="backup">備份</button>
 <button type="button" data-tab="settings">設定</button>
-<button type="button" data-tab="cloud" class="cloudTab">雲端記事與任務</button>
+<button type="button" data-tab="quotes">報價單</button>
 </nav>
 <main>
 <section id="recordDetail" class="record-detail" hidden aria-label="唯讀詳細資料">
@@ -332,7 +332,7 @@
   <button id="recordDetailDelete" type="button" class="danger" hidden>刪除這則隨手記</button></div>
  </div>
 </section>
-<section class="panel" id="panel-quotes">
+<section class="panel" id="panel-quotes" hidden>
 <div class="card"><h2>報價單</h2><div class="row"><input id="quoteSearch" type="search" placeholder="搜尋客戶、報價編號"><button id="newQuote">＋ 新增報價</button></div><div id="quoteList"></div></div>
 <div class="card editor" id="quoteEditor" hidden>
 <h2 id="quoteEditorTitle">新增報價</h2>
@@ -460,11 +460,11 @@
       <button id="cancelNote" type="button" class="secondary">取消</button></div>
   </div>
 </section>
-<section class="panel" id="panel-cloud" hidden>
+<section class="panel" id="panel-cloud">
  <div class="card cloud-panel-title"><h2>雲端記事與任務</h2><button id="pushHostButton" type="button" class="secondary" aria-label="檢查或啟用 iPhone 系統通知">檢查手機通知</button></div>
  <div id="calendarLoginGuide" class="card" hidden><span>先登入 Google 帳號，再繼續日曆連線。</span> <button type="button" id="calendarLoginReturn" class="secondary">登入後返回日曆設定</button></div>
  <p id="pushHostStatus" class="cloud-push-status" role="status" aria-live="polite"></p>
- <iframe id="cloudWorkspace" class="cloudWorkspace" title="鴻繽 CRM 雲端記事與任務" loading="lazy" scrolling="no" data-src="/honbin-crm-auth-test/workspace-v2.html?embedded=1&v=20261207-cloud-home4"></iframe>
+ <iframe id="cloudWorkspace" class="cloudWorkspace" title="鴻繽 CRM 雲端記事與任務" loading="eager" scrolling="no" src="/honbin-crm-auth-test/workspace-v2.html?embedded=1&v=20261207-cloud-fast5" data-src="/honbin-crm-auth-test/workspace-v2.html?embedded=1&v=20261207-cloud-fast5"></iframe>
 </section>
 <section class="panel" id="panel-settings" hidden>
 <div class="card settings-heading"><h2>設定</h2></div>
