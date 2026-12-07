@@ -863,9 +863,19 @@ document.addEventListener('keydown',e=>{
    Fixed cloud controls live in the host, never at the bottom of a tall iframe. */
 const backToTop=$('backToTop');
 const cloudFrame=$('cloudWorkspace');
-let privateNoteHostMode=false;
+let privateNoteHostMode=false,privateReadyWait=0;
+window.addEventListener('message',event=>{
+ if(event.source!==cloudFrame.contentWindow||event.origin!==location.origin||event.data?.type!=='HONBIN_LOCAL_PRIVATE_READY'||event.data?.version!==1)return;
+ clearTimeout(privateReadyWait);
+ $('hostPrivateCompatibility').hidden=true;
+});
 function syncPrivateNoteHost(){
+ clearTimeout(privateReadyWait);
  if(currentTab!=='cloud')return;
+ const compatible=$('hostPrivateCompatibility');compatible.hidden=true;
+ if(privateNoteHostMode)privateReadyWait=setTimeout(()=>{
+  if(currentTab==='cloud'&&privateNoteHostMode){compatible.hidden=false;compatible.textContent='記事版面尚未就緒。請使用上方重新整理回到最新版；資料不會被清除。';}
+ },3500);
  $('hostPrivateNoteTabs').hidden=!privateNoteHostMode;
  $('hostCloudTitle').hidden=privateNoteHostMode;
  if(privateNoteHostMode)document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab==='notes');b.setAttribute('aria-selected',String(b.dataset.tab==='notes'))});

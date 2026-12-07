@@ -445,7 +445,7 @@
 </div><div class="actions"><button id="saveProduct" type="button">儲存產品</button><button id="cancelProduct" type="button" class="secondary">取消</button></div>
 </div></section>
 <section class="panel" id="panel-notes" hidden>
-  <div class="card"><div class="actions" role="group" aria-label="本機筆記分頁"><button type="button" aria-pressed="true">隨手記</button><button type="button" id="openPrivateNoteTab" class="secondary">記事</button></div></div>
+  <div class="card"><div class="actions" role="group" aria-label="本機筆記分頁"><button type="button" aria-pressed="true">隨手記</button><button type="button" id="openPrivateNoteTab" class="secondary">記事</button></div><p id="hostPrivateCompatibility" class="muted" role="status" hidden></p></div>
   <div class="card" id="noteListCard">
     <h2>隨手記</h2>
     <p class="muted">快速記下想法、電話重點或臨時事項。資料只存在這台 iPhone 的 CRM，並包含在 CRM 備份檔中。</p>
@@ -465,7 +465,7 @@
   </div>
 </section>
 <section class="panel" id="panel-cloud">
- <div class="card" id="hostPrivateNoteTabs" hidden><div class="actions" role="group" aria-label="本機筆記分頁"><button type="button" id="hostReturnQuickNote" class="secondary">隨手記</button><button type="button" aria-pressed="true">記事</button></div></div>
+ <div class="card" id="hostPrivateNoteTabs" hidden><div class="actions" role="group" aria-label="本機筆記分頁"><button type="button" id="hostReturnQuickNote" class="secondary">隨手記</button><button type="button" aria-pressed="true">記事</button></div><p id="hostPrivateCompatibility" class="muted" role="status" hidden></p></div>
  <div class="card cloud-panel-title" id="hostCloudTitle"><h2>雲端記事與任務</h2><button id="pushHostButton" type="button" class="secondary" aria-label="檢查或啟用 iPhone 系統通知">檢查手機通知</button></div>
  <div id="calendarLoginGuide" class="card" hidden><span>先登入 Google 帳號，再繼續日曆連線。</span> <button type="button" id="calendarLoginReturn" class="secondary">登入後返回日曆設定</button></div>
  <p id="pushHostStatus" class="cloud-push-status" role="status" aria-live="polite"></p>
@@ -538,7 +538,7 @@
 <button type="button" id="backToTop" aria-label="回到頁面最上方" title="回到最上方" hidden><span aria-hidden="true">↑</span> 回頂端</button>
 <!-- 舊版 Service Worker 相容註記：r73-fixes.js 只作識別，不載入舊功能。 -->
 <script src="./quote-vector-pdf.js?v=20261130-price-unit-20261118-ttf-margin-20261112-quote-letterhead-v3" defer></script>
-<script src="./simple-core.js?v=20261208-opt-timeline1-private1-cloud-home4-20261204-cell-fix-20261130-price-unit-20261112-push-content-20261112-letterhead-v3-20261028-calendar-backup" defer></script>
+<script src="./simple-core.js?v=20261208-opt-compat2-timeline1-private1-cloud-home4-20261204-cell-fix-20261130-price-unit-20261112-push-content-20261112-letterhead-v3-20261028-calendar-backup" defer></script>
 <script type="module" src="./owner-prices.mjs?v=20261022"></script>
 <script type="module" src="./calendar-ics-ui.mjs?v=20261027a"></script>
 <script type="module" src="./calendar-google-sync-ui.mjs?v=20261029-pause-preference"></script>
