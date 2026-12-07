@@ -14,7 +14,7 @@ const getNotes=()=>{const list=read(KEYS.notes,[]);return Array.isArray(list)?li
 const getProgress=()=>read(KEYS.progress,{});
 const getHist=()=>read(KEYS.history,{});
 const field=id=>$(id)?.value.trim()||'';
-let currentTab='quotes',editCustomerName=null,editCustomerCrmId=null,editQuoteId=null,editTodoId=null,editProjectId=null,editSupplierIndex=null,editProductIndex=null,editNoteId=null,creatingNote=false,selectedDate=localDate(),monthDate=new Date(),lastPdfUrl=null,customer360Name=null;
+let currentTab='cloud',editCustomerName=null,editCustomerCrmId=null,editQuoteId=null,editTodoId=null,editProjectId=null,editSupplierIndex=null,editProductIndex=null,editNoteId=null,creatingNote=false,selectedDate=localDate(),monthDate=new Date(),lastPdfUrl=null,customer360Name=null;
 const QUOTE_FIELDS=['qdCustomer','qdContact','qdTel','qdFax','qdNo','qdDate','qdDelivery','qdPayment','qdPlace','qdValid','qdSales','qdSalesTel','qdNotes'];
 const defaults={qdDelivery:'有庫存 3 天內交貨，如無庫存需 30 天',qdPayment:'次月60天',qdPlace:'貴公司交貨處或指定交貨處',qdValid:'三十日',qdNotes:'1：以上價格為未稅價。\n2：實際價格以訂單確認為準。\n3：特殊規格或需求，請先行告知。'};
 function toast(msg){const n=$('toast');n.textContent=msg;n.style.display='block';setTimeout(()=>{n.style.display='none'},2500)}
@@ -951,7 +951,7 @@ window.addEventListener('pageshow',()=>{
 });
 
 
-fillCustomerNames();renderQuotes();openTab('quotes');
+fillCustomerNames();renderQuotes();openTab('cloud');
 // A push opens the existing CRM shell, NOT the legacy separate notes site.
 // The cloud iframe remains the only authorized Firestore reader.
 const pushRoute=new URLSearchParams(location.search);
