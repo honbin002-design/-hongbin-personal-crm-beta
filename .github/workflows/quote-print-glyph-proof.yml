@@ -22,11 +22,11 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq poppler-utils
-          curl -fL --retry 3 --retry-delay 2 'https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/SubsetOTF/TC/NotoSansTC-Regular.otf' -o /tmp/honbin-print-font.otf
-          test "$(wc -c </tmp/honbin-print-font.otf)" -gt 1000000
+          curl -fL --retry 3 --retry-delay 2 'https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/Variable/TTF/Subset/NotoSansTC-VF.ttf' -o /tmp/honbin-print-font.ttf
+          test "$(wc -c </tmp/honbin-print-font.ttf)" -gt 1000000
       - name: Install PDF document libraries only (no browser)
         run: npm install --no-save --ignore-scripts --no-audit --no-fund pdf-lib@1.17.1 @pdf-lib/fontkit@1.1.1
       - name: Check searchable native text and actual print pixels
         env:
-          CRM_PRINT_TEST_FONT: /tmp/honbin-print-font.otf
+          CRM_PRINT_TEST_FONT: /tmp/honbin-print-font.ttf
         run: node tests/quote-print-glyph-proof.cjs

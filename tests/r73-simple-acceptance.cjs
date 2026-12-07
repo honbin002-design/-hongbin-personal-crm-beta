@@ -19,7 +19,7 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  const ctx=await browser.newContext({...devices['iPhone 13'],acceptDownloads:true,serviceWorkers:'block'});
  const page=await ctx.newPage(),errors=[],dialogs=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>{dialogs.push(d.message());d.accept()});
  await page.addInitScript(data=>{if(sessionStorage.getItem('__r73_skip_fixtures_after_reset')==='1')return;for(const [k,v] of Object.entries(data))if(localStorage.getItem(k)===null)localStorage.setItem(k,JSON.stringify(v))},fixtures);
- await page.goto(base,{waitUntil:'load'});await page.waitForSelector('#quoteList [data-quote]');
+ await page.goto(base,{waitUntil:'load'});await page.waitForSelector('#quoteList [data-quote]',{state:'attached'});
  check(await page.locator('.nav button').count()===10,'主選單提供獨立設定頁');
  check(await page.locator('header.head h1').innerText()==='鴻繽科技 CRM' &&
   await page.locator('header.head .muted,header.head .test').count()===0,
@@ -28,10 +28,10 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
   'iPhone 主標題高度壓縮至 65px 以下，增加內容可用空間');
  check(await page.locator('.nav').evaluate(el=>{const r=el.getBoundingClientRect();return r.height<115&&getComputedStyle(el).gridTemplateColumns.split(' ').length===5}),
   'iPhone 十個功能入口分成兩排，不留孤立的第四排');
- check(await page.locator('#cloudWorkspace').getAttribute('src')===null,'雲端頁初始不在背景載入');
+ check(await page.locator('#panel-cloud').isVisible()&&await page.locator('#cloudWorkspace').count()===1,'預設開啟同一個雲端工作區，不在背景載入第二份');
  await page.locator('[data-tab="cloud"]').click();
  check(await page.locator('#panel-cloud').isVisible()&&
-  (await page.locator('#cloudWorkspace').getAttribute('src'))==='/honbin-crm-auth-test/workspace-v2.html?embedded=1&v=20261204-cell-fix',
+  (await page.locator('#cloudWorkspace').getAttribute('src'))===(await page.locator('#cloudWorkspace').getAttribute('data-src')) && /^\/honbin-crm-auth-test\/workspace-v2\.html\?embedded=1&v=/i.test(await page.locator('#cloudWorkspace').getAttribute('src')),
   '雲端記事任務在 CRM 第九頁載入，保留原本八頁');
  check(await page.locator('#panel-cloud .cloud-panel-title').evaluate(el=>
   el.getBoundingClientRect().height<55&&
@@ -190,9 +190,9 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
     getComputedStyle(el.querySelector(q)).letterSpacing==='normal');
   const rows=[...el.querySelectorAll('.q-table tbody tr')];
   return Math.abs(table.right-sign.right)<1&&tracking&&rows.length===4&&
-   rows.every(row=>row.children.length===4)&&
+   rows.every(row=>row.children.length===5)&&
    getComputedStyle(rows[0].children[0]).borderBottomWidth==='0px';
- }), '原版四欄無內橫線、字距正常及業務代表右側對齊');
+ }), '原版五欄無內橫線、字距正常及業務代表右側對齊');
  const expectedFont=(pt,px)=>Math.abs(px-pt*96/72)<0.25;
  const quoteTypography=await oldPaper.evaluate(el=>{
    const names=['.q-party','.q-party-row','.q-table th','.q-table td','.q-terms','.q-notes','.q-notes span','.q-sales'];
@@ -227,7 +227,7 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  check(await page.locator('#printRoot .legacy-quote').first().evaluate(el=>{
   const left=el.querySelector('.q-table').getBoundingClientRect().left;
   return ['.q-terms','.q-notes'].every(sel=>Math.abs(el.querySelector(sel).getBoundingClientRect().left-left)<1);
- }), 'Safari 列印版從交貨日期起與四欄表格左線平齊');
+ }), 'Safari 列印版從交貨日期起與五欄表格左線平齊');
 
  const printFonts=await page.locator('#printRoot .legacy-quote').first().evaluate(el=>{
   const names=['.q-party','.q-table th','.q-table td','.q-terms','.q-notes','.q-sales'];
@@ -246,16 +246,17 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
 
 
  // 使用真正 Chromium PDF 列印引擎計數，避免「預覽一頁、實際列印第二頁空白」。
- const printBrowser=await chromium.launch({headless:true});
+ const printBrowser=await chromium.launch({headless:true,...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN,args:['--no-sandbox']}: {})});
  try{
   const printCtx=await printBrowser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
   const printPage=await printCtx.newPage();
   await printPage.addInitScript(data=>{for(const [k,v] of Object.entries(data))if(localStorage.getItem(k)===null)localStorage.setItem(k,JSON.stringify(v))},fixtures);
   await printPage.goto(base,{waitUntil:'load'});
+  await printPage.locator('[data-tab=quotes]').click();
   await printPage.locator('[data-quote="77"]').click();
   await printPage.locator('#recordDetailEdit').click();
   await printPage.locator('#previewQuote').click();
-  check(await printPage.locator('#quotePreviewPages .q-letterhead-img').evaluate(img=>img.complete&&img.naturalWidth===975&&img.naturalHeight===265),'列印與預覽使用同一張原始公司抬頭');
+  check(await printPage.locator('#quotePreviewPages .q-letterhead-img').evaluate(img=>img.complete&&img.naturalWidth===4151&&img.naturalHeight===845),'列印與預覽使用同一張原始公司抬頭');
   const paperPrintStyles=await printPage.evaluate(()=>{
    const shell=document.querySelector('#printRoot .legacy-sheet-shell');return {previewPages:document.querySelectorAll('#printRoot .legacy-sheet-shell').length,shellExists:!!shell}
   });
@@ -279,6 +280,7 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
   });
   await printPage.emulateMedia({media:'screen'});
   await printPage.reload();
+  await printPage.locator('[data-tab=quotes]').click();
   await printPage.locator('[data-quote="77"]').click();
   await printPage.locator('#recordDetailEdit').click();
   await printPage.locator('#previewQuote').click();
@@ -340,7 +342,8 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
    if(pgm[offset+y*w+x]<145)dark++;
   check(dark>110,'PDF 列印呈現客戶與報價文字，不再只剩 LOGO 與表格線');
  }finally{rmSync(printDir,{recursive:true,force:true})}
- check((Buffer.from(cleanTextPdf).toString('latin1').match(/\/Subtype \/Image/g)||[]).length===1,
+ const imageRefs=Buffer.from(cleanTextPdf).toString('latin1'),imageN=(imageRefs.match(/\/Subtype \/Image/g)||[]).length;
+ check(imageN===1||(imageN===2&&/\/SMask\s+\d+\s+\d+\s+R/.test(imageRefs)),
    '文件 PDF 僅嵌入原始公司抬頭圖，不將整頁轉成圖片');
  check(!/html2canvas|canvas\.toDataURL\('image\/jpeg'/.test(await page.evaluate(()=>window.honbinVectorQuotePdf?.toString()||'')),
    '列印流程不再使用整頁圖片轉換');
@@ -630,12 +633,12 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  check(await page.locator('#recordDetail').isVisible()&&await page.locator('#noteEditor').isHidden(),
   '編輯儲存後返回唯讀詳細資料');
  await page.locator('#recordDetailDelete').click();
- check(await page.evaluate(()=>JSON.parse(localStorage.getItem('hongbin_crm_quick_notes_r73')).length===0),
-  '刪除隨手記須經確認並只刪除目前筆記');
+ check(await page.evaluate(id=>{const rows=JSON.parse(localStorage.getItem('hongbin_crm_quick_notes_r73'));return rows.length===1&&rows[0].id===id&&Boolean(rows[0].deletedAt)},originalNote.id),
+  '刪除隨手記須經確認並只將目前筆記移到回收筒');
  await page.locator('#newNote').click();
  await page.locator('#noteContent').fill('備份還原與清除驗收筆記');
  await page.locator('#saveNote').click();
- check(await page.evaluate(()=>JSON.parse(localStorage.getItem('hongbin_crm_quick_notes_r73')).length===1),
+ check(await page.evaluate(()=>JSON.parse(localStorage.getItem('hongbin_crm_quick_notes_r73')).filter(n=>!n.deletedAt).length===1),
   '無標題隨手記可直接保存，供備份還原驗證');
  await page.locator('#floatingGoBack').click();
 

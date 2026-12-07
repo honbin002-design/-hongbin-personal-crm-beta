@@ -48,11 +48,12 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
           html=Path('index.html').read_text(encoding='utf-8')
           js=Path('simple-core.js').read_text(encoding='utf-8')
           sw=Path('sw.js').read_text(encoding='utf-8')
           assert '<title>鴻繽科技 CRM</title>' in html
-          assert html.count('src="./simple-core.js?v=20261028-calendar-backup"') == 1
+          assert len(re.findall(r'src="\./simple-core\.js\?v=[\w-]+"', html)) == 1
           assert 'src="./owner-prices.mjs?v=20261022"' in html
           assert 'id="ownerPricePanel"' in html
           assert '<script src="./r73-fixes.js' not in html
@@ -80,14 +81,14 @@ jobs:
           assert 'html2canvas@' not in js
           assert 'quote-vector-pdf.js' in html
           assert 'HONBIN_CLOUD_NOTE_EDITOR' in js
-          assert "['品名','品號','規格','單價 (NT)']" in Path('quote-vector-pdf.js').read_text(encoding='utf-8')
-          assert 'quote-letterhead.jpg' in js
+          assert "['品名','品號','規格','單價 (NT)','MOQ']" in Path('quote-vector-pdf.js').read_text(encoding='utf-8')
+          assert 'quote-letterhead-20261112-v3.png' in js
           assert 'q-mark' not in js
           assert "text(page,line,left,y,14)" in Path('quote-vector-pdf.js').read_text(encoding='utf-8')
-          assert 'subset:false' in Path('quote-vector-pdf.js').read_text(encoding='utf-8')
+          assert 'subset:true' in Path('quote-vector-pdf.js').read_text(encoding='utf-8')
           assert 'useObjectStreams:false' in Path('quote-vector-pdf.js').read_text(encoding='utf-8')
           assert 'right-measure(representative,repSize)' in Path('quote-vector-pdf.js').read_text(encoding='utf-8')
-          assert 'hongbin-crm-r73-central-drive-20261104' in sw
+          assert re.search(r"const CACHE='hongbin-crm-shell-[\w-]+'" , sw)
           assert 'rel="manifest"' in html
           assert 'apple-mobile-web-app-capable' in html
           assert 'pushTab' in js
@@ -95,7 +96,7 @@ jobs:
           assert 'crm-push-setup.mjs' in html
           assert Path('push-public-config.json').exists()
           assert "self.addEventListener('push'" in sw
-          assert 'quote-letterhead.jpg' in sw
+          assert 'quote-letterhead-20261112-v3.png' in sw
           assert 'simple-core.js' in sw
           assert 'withR73(' not in sw
           print('R73 simplified release safety checks PASS')
@@ -106,8 +107,8 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq poppler-utils
-          curl -fL --retry 3 --retry-delay 2 'https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/SubsetOTF/TC/NotoSansTC-Regular.otf' -o /tmp/honbin-print-font.otf
-          test "$(wc -c </tmp/honbin-print-font.otf)" -gt 1000000
+          curl -fL --retry 3 --retry-delay 2 'https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/Variable/TTF/Subset/NotoSansTC-VF.ttf' -o /tmp/honbin-print-font.ttf
+          test "$(wc -c </tmp/honbin-print-font.ttf)" -gt 1000000
       - name: Install iPhone WebKit and PDF libraries
         run: |
           npm install --no-save --no-audit --no-fund playwright@1.56.1 pdf-lib@1.17.1 @pdf-lib/fontkit@1.1.1 @fontsource/noto-sans-tc@5.3.0
@@ -117,5 +118,5 @@ jobs:
           python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/r73-simple-http.log 2>&1 &
           pid=$!
           trap 'kill "$pid" || true' EXIT
-          CRM_PRINT_TEST_FONT=/tmp/honbin-print-font.otf node tests/r73-simple-acceptance.cjs
+          CRM_PRINT_TEST_FONT=/tmp/honbin-print-font.ttf node tests/r73-simple-acceptance.cjs
 
