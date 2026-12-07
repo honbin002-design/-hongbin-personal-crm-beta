@@ -325,6 +325,13 @@
 <button type="button" data-tab="quotes">報價單</button>
 </nav>
 <main>
+<details class="card" id="localQuickSearch">
+ <summary>本機快搜／常用資料</summary>
+ <label for="localQuickQuery">搜尋已在這台裝置的客戶、產品、報價或隨手記</label>
+ <input id="localQuickQuery" type="search" placeholder="客戶名稱、品號、報價編號、記事標題">
+ <div class="actions"><button id="localQuickRecent" class="secondary" type="button">最近查看</button><button id="localQuickPinned" class="secondary" type="button">我的置頂</button></div>
+ <div id="localQuickResults" aria-live="polite"></div>
+</details>
 <section id="recordDetail" class="record-detail" hidden aria-label="唯讀詳細資料">
  <div class="card">
   <div class="detail-top"><span class="muted">資料檢視 · 唯讀</span><button id="recordDetailBack" type="button" class="secondary">返回上一層</button></div>
@@ -450,7 +457,7 @@
     <h2>隨手記</h2>
     <p class="muted">快速記下想法、電話重點或臨時事項。資料只存在這台 iPhone 的 CRM，並包含在 CRM 備份檔中。</p>
     <div class="row"><input id="noteSearch" type="search" placeholder="搜尋標題或內文" aria-label="搜尋隨手記">
-      <button id="newNote" type="button">＋ 新增隨手記</button></div>
+      <button id="newNote" type="button">＋ 新增隨手記</button><button id="noteTrash" class="secondary" type="button" aria-pressed="false">回收筒</button></div>
     <div id="noteList"></div>
   </div>
   <div class="card editor" id="noteEditor" hidden>
@@ -538,7 +545,7 @@
 <button type="button" id="backToTop" aria-label="回到頁面最上方" title="回到最上方" hidden><span aria-hidden="true">↑</span> 回頂端</button>
 <!-- 舊版 Service Worker 相容註記：r73-fixes.js 只作識別，不載入舊功能。 -->
 <script src="./quote-vector-pdf.js?v=20261130-price-unit-20261118-ttf-margin-20261112-quote-letterhead-v3" defer></script>
-<script src="./simple-core.js?v=20261208-opt-compat2-timeline1-private1-cloud-home4-20261204-cell-fix-20261130-price-unit-20261112-push-content-20261112-letterhead-v3-20261028-calendar-backup" defer></script>
+<script src="./simple-core.js?v=20261208-opt-quick3-compat2-timeline1-private1-cloud-home4-20261204-cell-fix-20261130-price-unit-20261112-push-content-20261112-letterhead-v3-20261028-calendar-backup" defer></script>
 <script type="module" src="./owner-prices.mjs?v=20261022"></script>
 <script type="module" src="./calendar-ics-ui.mjs?v=20261027a"></script>
 <script type="module" src="./calendar-google-sync-ui.mjs?v=20261029-pause-preference"></script>

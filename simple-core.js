@@ -10,7 +10,7 @@ const store=(key,data)=>{try{localStorage.setItem(key,JSON.stringify(data));retu
 const getMaster=()=>{const m=read(KEYS.master,{});return {...m,customers:Array.isArray(m.customers)?m.customers:[],products:Array.isArray(m.products)?m.products:[],suppliers:Array.isArray(m.suppliers)?m.suppliers:[]}};
 const getCRM=()=>{const d=read(KEYS.crm,{});return {...d,customers:Array.isArray(d.customers)?d.customers:[],projects:Array.isArray(d.projects)?d.projects:[],todos:Array.isArray(d.todos)?d.todos:[]}};
 const getQuotes=()=>{const q=read(KEYS.quotes,[]);return Array.isArray(q)?q:[]};
-const getNotes=()=>{const list=read(KEYS.notes,[]);return Array.isArray(list)?list:[]};
+const getNotes=(includeTrash=false)=>{const list=read(KEYS.notes,[]);return Array.isArray(list)?(includeTrash?list:list.filter(n=>!n.deletedAt)):[]};
 const getProgress=()=>read(KEYS.progress,{});
 const getHist=()=>read(KEYS.history,{});
 const field=id=>$(id)?.value.trim()||'';
@@ -96,7 +96,7 @@ function showRecord(kind,key,push=true){
    readonlyRow('品號',i.model||'—')+readonlyRow('規格',i.spec||'—')+readonlyRow('單價',quotePriceLabel(i)||'—')+
    readonlyRow('數量',i.qty??'—')+readonlyRow('最低訂購量',i.moq||'—')+'</div>'));
  }
- if(push)recordTrail.push(listContext());
+ if(push){recordTrail.push(listContext());rememberQuick(kind,key,record);}
  recordView={kind,key:String(key)};editorFromRecord=null;currentTab=tab;
  document.querySelectorAll('.panel').forEach(p=>{p.hidden=true;p.classList.remove('is-editing')});
  document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-selected',String(b.dataset.tab===tab))});
@@ -383,10 +383,18 @@ function clearCrmData(){
 function noteHeading(n){
  return String(n.title||'').trim()||String(n.content||'').split('\n').find(x=>x.trim())?.trim().slice(0,42)||'未命名隨手記';
 }
+let showQuickNoteTrash=false;
 function renderNotes(){
  const q=norm(field('noteSearch'));
- const list=getNotes().filter(n=>!q||norm([n.title,n.content].join(' ')).includes(q))
+ $('noteTrash').textContent=showQuickNoteTrash?'返回隨手記':'回收筒';
+ $('noteTrash').setAttribute('aria-pressed',String(showQuickNoteTrash));
+ $('newNote').hidden=showQuickNoteTrash;
+ const list=getNotes(true).filter(n=>Boolean(n.deletedAt)===showQuickNoteTrash&&(!q||norm([n.title,n.content].join(' ')).includes(q)))
   .slice().sort((a,b)=>String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||'')));
+ if(showQuickNoteTrash){
+  $('noteList').innerHTML=list.length?list.map(n=>'<div class="listItem"><strong>'+esc(noteHeading(n))+'</strong><p class="muted">移入時間：'+esc(readableHistoryTime(n.deletedAt))+'</p><div class="actions"><button type="button" class="secondary" data-restore-note="'+esc(n.id)+'">復原這則隨手記</button></div></div>').join(''):htmlListEmpty('回收筒沒有符合的隨手記。');
+  return;
+ }
  $('noteList').innerHTML=list.length?list.map(n=>
   '<div class="listItem"><button type="button" class="listTitle record-title-link" data-note="'+esc(n.id)+'">'+esc(noteHeading(n))+'</button>'+
   '<div class="sub">建立：'+esc(readableHistoryTime(n.createdAt))+
@@ -421,7 +429,7 @@ function saveNote(){
  const title=field('noteTitle'),content=field('noteContent');
  if(!content){alert('請填寫隨手記內容');$('noteContent').focus();return}
  if(content.length>30000){alert('單則隨手記不能超過 30,000 字，請分成數則保存');return}
- const list=getNotes(),i=list.findIndex(n=>editNoteId!=null&&String(n.id)===String(editNoteId));
+ const list=getNotes(true),i=list.findIndex(n=>!n.deletedAt&&editNoteId!=null&&String(n.id)===String(editNoteId));
  if(editNoteId!=null&&i<0){alert('原始隨手記不存在，未儲存任何資料');return}
  const old=i<0?null:list[i],now=new Date().toISOString(),id=old?.id??uniqueId();
  const next={...(old||{}),id,title,content,createdAt:old?.createdAt||now,updatedAt:now};
@@ -435,11 +443,16 @@ function saveNote(){
 }
 function deleteViewedNote(){
  if(recordView?.kind!=='note')return;
- const id=recordView.key,list=getNotes(),note=list.find(n=>String(n.id)===id);
+ const id=recordView.key,list=getNotes(true),note=list.find(n=>!n.deletedAt&&String(n.id)===id);
  if(!note){alert('這則隨手記已不存在');return}
- if(!confirm('確定永久刪除這則隨手記「'+noteHeading(note)+'」？\n刪除後無法直接復原，請確認已備份。'))return;
- if(!store(KEYS.notes,list.filter(n=>String(n.id)!==id)))return;
- toast('已刪除隨手記');goBackView();
+ if(!confirm('將這則隨手記「'+noteHeading(note)+'」移到回收筒？可以從回收筒復原。'))return;
+ if(!store(KEYS.notes,list.map(n=>String(n.id)===id?{...n,deletedAt:new Date().toISOString()}:n)))return;
+ toast('已移到本機回收筒');goBackView();
+}
+function restoreQuickNote(id){
+ const list=getNotes(true);if(!list.some(n=>String(n.id)===id&&n.deletedAt))return;
+ const clean=list.map(n=>{if(String(n.id)!==id)return n;const {deletedAt,...rest}=n;return rest;});
+ if(store(KEYS.notes,clean)){renderNotes();toast('已復原隨手記');}
 }
 
 // ── Local backup and careful restore ──
@@ -726,7 +739,7 @@ function customerTimeline({quotes=[],projects=[],todos=[]}){
 }
 function showCustomer360(name){
  const customer=customerByName(name);if(!customer)return;
- customer360Name=customer.name;
+ customer360Name=customer.name;rememberQuick('customer',customer.name,customer);
  const related=relatedCustomer(name);
  const timeline=customerTimeline(related);
  const metrics=[['報價單',related.quotes.length],['專案',related.projects.length],['待辦',related.todos.length],['ERP 使用產品',related.customerPrices.length]];
@@ -765,6 +778,54 @@ function showCustomer360(name){
  $('customer360').hidden=false;
  $('customer360').scrollIntoView({block:'start'});
 }
+const QUICK_PREF='honbin_crm_quick_workspace_v1';
+const quickKey=(kind,key,record)=>kind==='product'?JSON.stringify([kind,productModel(record),productSupplier(record),productName(record)]):kind==='supplier'?JSON.stringify([kind,supplierName(record)]):JSON.stringify([kind,String(key)]);
+function quickPrefs(){const p=read(QUICK_PREF,{});return {recent:Array.isArray(p.recent)?p.recent:[],pins:Array.isArray(p.pins)?p.pins:[]};}
+function writeQuick(value){try{localStorage.setItem(QUICK_PREF,JSON.stringify(value));return true;}catch{return false;}}
+function rememberQuick(kind,key,record){
+ if(!record||!['customer','product','supplier','note','quote'].includes(kind))return;
+ const p=quickPrefs(),id=quickKey(kind,key,record);
+ p.recent=[id,...p.recent.filter(x=>x!==id)].slice(0,30);writeQuick(p);
+}
+function quickSearchIndex(){
+ const m=getMaster(),rows=[];
+ const add=(kind,key,record,title,more='')=>{if(record&&String(title||'').trim())rows.push({kind,key,id:quickKey(kind,key,record),title,more});};
+ // Use the same data and permissions as existing local-only views.
+ const localCustomers=new Map();for(const c of [...getCRM().customers,...m.customers])if(norm(c.name))localCustomers.set(norm(c.name),c);
+ for(const c of localCustomers.values())add('customer',c.name,c,c.name);
+ m.products.forEach((p,i)=>add('product',i,p,productName(p),[productModel(p),productSupplier(p)].join(' ')));
+ m.suppliers.forEach((p,i)=>add('supplier',i,p,supplierName(p),p.shortName));
+ getQuotes().forEach(q=>add('quote',q.id,q,q.fields?.qdNo,q.fields?.qdCustomer));
+ getNotes().forEach(n=>add('note',n.id,n,noteHeading(n)));
+ return rows;
+}
+let quickMode='recent',quickTimer=0;
+function renderQuickSearch(){
+ const input=$('localQuickQuery'),root=$('localQuickResults');if(!$('localQuickSearch').open)return;
+ const token=norm(input.value.normalize('NFKC')),preferences=quickPrefs();
+ const index=quickSearchIndex(),rows=new Map(index.map(x=>[x.id,x]));
+ const result=token?index.filter(x=>norm((x.title+' '+x.more).normalize('NFKC')).includes(token)):
+  (quickMode==='pinned'?preferences.pins:preferences.recent).map(x=>rows.get(x)).filter(Boolean);
+ const groups={customer:'客戶',product:'產品',supplier:'供應商',note:'隨手記',quote:'報價'};
+ root.replaceChildren();
+ if(!result.length){const line=document.createElement('p');line.className='muted';line.textContent=token?'沒有符合的本機資料。':'尚無此類捷徑；可搜尋條目後加入。';root.append(line);return;}
+ for(const item of result.slice(0,24)){
+  const line=document.createElement('div');line.className='actions';
+  const open=document.createElement('button');open.className='secondary';open.type='button';open.textContent=groups[item.kind]+'｜'+item.title;
+  open.onclick=()=>{
+   $('localQuickSearch').open=false;
+   if(item.kind==='customer'){openTab('customers');recordTrail=[listContext()];showCustomer360(item.key);updateFloatingBack();}
+   else showRecord(item.kind,item.key);
+  };
+  const pin=document.createElement('button');pin.className='secondary';pin.type='button';pin.textContent=preferences.pins.includes(item.id)?'取消置頂':'置頂';pin.setAttribute('aria-label',pin.textContent+' '+item.title);
+  pin.onclick=()=>{const p=quickPrefs();p.pins=p.pins.includes(item.id)?p.pins.filter(x=>x!==item.id):[item.id,...p.pins].slice(0,30);if(writeQuick(p))renderQuickSearch();else toast('裝置無法保存置頂。');};
+  line.append(open,pin);root.append(line);
+ }
+}
+$('localQuickSearch').addEventListener('toggle',renderQuickSearch);
+$('localQuickQuery').oninput=()=>{clearTimeout(quickTimer);quickTimer=setTimeout(renderQuickSearch,150);};
+for(const [id,mode] of [['localQuickRecent','recent'],['localQuickPinned','pinned']])$(id).onclick=()=>{quickMode=mode;$('localQuickQuery').value='';renderQuickSearch();};
+
 /* Input assistance: touch-friendly candidate list; users may still enter a new value. */
 function candidateValues(el){
  const id=el.id||'',cls=el.classList,m=getMaster(),qs=getQuotes();
@@ -832,7 +893,8 @@ $('supplierSearch').oninput=renderSuppliers;$('newSupplier').onclick=()=>editSup
 $('productSearch').oninput=renderProducts;$('newProduct').onclick=()=>editProduct(null);$('productList').onclick=e=>{const b=e.target.closest('[data-product]');if(b)showRecord('product',b.dataset.product)};$('saveProduct').onclick=saveProduct;$('cancelProduct').onclick=()=>{if(editorFromRecord?.kind==='product')finishRecordEdit();else $('productEditor').hidden=true};
 $('noteSearch').oninput=renderNotes;
 $('newNote').onclick=()=>editNote(null);
-$('noteList').onclick=e=>{const b=e.target.closest('[data-note]');if(b)showRecord('note',b.dataset.note)};
+$('noteTrash').onclick=()=>{showQuickNoteTrash=!showQuickNoteTrash;$('noteSearch').value='';renderNotes();};
+$('noteList').onclick=e=>{const r=e.target.closest('[data-restore-note]');if(r){restoreQuickNote(r.dataset.restoreNote);return;}const b=e.target.closest('[data-note]');if(b)showRecord('note',b.dataset.note)};
 $('saveNote').onclick=saveNote;$('cancelNote').onclick=cancelNote;
 $('recordDetailDelete').onclick=deleteViewedNote;
 $('recordDetailCopyQuote').onclick=copyViewedQuote;
