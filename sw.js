@@ -1,11 +1,11 @@
 /* R73 simplified seven-module service worker. No legacy script injection. */
-const CACHE='20261204-cell-fix-20261130-price-unit-20261118-ttf-margin-hongbin-crm-quote-20261112-push-content-20261112';
+const CACHE='hongbin-crm-shell-20261207-opt3';
 const CORE=['./','./index.html','./simple-core.js','./quote-vector-pdf.js','./quote-letterhead-20261112-v3.png','./crm-push-setup.mjs','./push-public-config.json','./manifest.webmanifest'];
 self.addEventListener('install',event=>{event.waitUntil(
   caches.open(CACHE).then(c=>c.addAll(CORE.map(url=>new Request(url,{cache:'reload'})))).then(()=>self.skipWaiting())
 )});
 self.addEventListener('activate',event=>{event.waitUntil(
-  caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('hongbin-crm-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())
+  caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('hongbin-crm-shell-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())
 )});
 self.addEventListener('fetch',event=>{
   if(event.request.method!=='GET')return;
