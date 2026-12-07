@@ -827,42 +827,72 @@ function rememberQuick(kind,key,record){
  const p=quickPrefs(),id=quickKey(kind,key,record);
  p.recent=[id,...p.recent.filter(x=>x!==id)].slice(0,30);writeQuick(p);
 }
-function quickSearchIndex(){
- const m=getMaster(),rows=[];
- const add=(kind,key,record,title,more='')=>{if(record&&String(title||'').trim())rows.push({kind,key,id:quickKey(kind,key,record),title,more});};
- // Use the same data and permissions as existing local-only views.
- const localCustomers=new Map();for(const c of [...getCRM().customers,...m.customers])if(norm(c.name))localCustomers.set(norm(c.name),c);
- for(const c of localCustomers.values())add('customer',c.name,c,c.name);
- m.products.forEach((p,i)=>add('product',i,p,productName(p),[productModel(p),productSupplier(p)].join(' ')));
- m.suppliers.forEach((p,i)=>add('supplier',i,p,supplierName(p),p.shortName));
- getQuotes().forEach(q=>add('quote',q.id,q,q.fields?.qdNo,q.fields?.qdCustomer));
- getNotes().forEach(n=>add('note',n.id,n,noteHeading(n)));
- return rows;
-}
-let quickMode='recent',quickTimer=0;
-function renderQuickSearch(){
- const input=$('localQuickQuery'),root=$('localQuickResults');if(!$('localQuickSearch').open)return;
- const token=norm(input.value.normalize('NFKC')),preferences=quickPrefs();
- const index=quickSearchIndex(),rows=new Map(index.map(x=>[x.id,x]));
- const result=token?index.filter(x=>norm((x.title+' '+x.more).normalize('NFKC')).includes(token)):
-  (quickMode==='pinned'?preferences.pins:preferences.recent).map(x=>rows.get(x)).filter(Boolean);
+// Keep this index in memory only. Compare the exact current local snapshots,
+ // including restore, import, clearing and another tab's synchronous writes.
+ const quickDataKeys=[KEYS.master,KEYS.crm,KEYS.quotes,KEYS.notes];
+ const quickToken=value=>norm(String(value??'').normalize('NFKC'));
+ let quickIndexMemo=null;
+ function quickSearchIndex(){
+  let raw;
+  try{raw=quickDataKeys.map(k=>localStorage.getItem(k));}catch{quickIndexMemo=null;return {items:[],byId:new Map()};}
+  if(quickIndexMemo&&raw.every((value,i)=>value===quickIndexMemo.raw[i]))return quickIndexMemo;
+  const [master,crm,quotes,notes]=raw.map(value=>{try{return JSON.parse(value);}catch{return null;}});
+  const list=value=>Array.isArray(value)?value:[];
+  const items=[],byId=new Map();
+  const add=(kind,key,record,title,more='')=>{
+   if(!record||!String(title||'').trim())return;
+   const id=quickKey(kind,key,record),row={kind,key,id,title,search:quickToken(title+' '+more)};
+   items.push(row);byId.set(id,row);
+  };
+  const localCustomers=new Map();
+  for(const c of [...list(crm?.customers),...list(master?.customers)])if(c&&norm(c.name))localCustomers.set(norm(c.name),c);
+  for(const c of localCustomers.values())add('customer',c.name,c,c.name);
+  // Product/supplier indices still refer to the true source array after invalid rows.
+  list(master?.products).forEach((p,i)=>{if(p)add('product',i,p,productName(p),[productModel(p),productSupplier(p)].join(' '));});
+  list(master?.suppliers).forEach((p,i)=>{if(p)add('supplier',i,p,supplierName(p),p.shortName);});
+  list(quotes).forEach(q=>{if(q)add('quote',q.id,q,q.fields?.qdNo,q.fields?.qdCustomer);});
+  list(notes).forEach(n=>{if(n&&!n.deletedAt)add('note',n.id,n,noteHeading(n));});
+  return quickIndexMemo={raw,items,byId};
+ }
+ function quickSearchResults(index,query,orderedKeys,limit=24){
+  const result=[];
+  if(query){
+   for(const row of index.items)if(row.search.includes(query)){result.push(row);if(result.length===limit)break;}
+  }else{
+   for(const key of orderedKeys){const row=index.byId.get(key);if(row)result.push(row);if(result.length===limit)break;}
+  }
+  return result;
+ }
+ let quickMode='recent',quickTimer=0;
+ function renderQuickSearch(){
+  const input=$('localQuickQuery'),root=$('localQuickResults');if(!$('localQuickSearch').open)return;
+  const token=quickToken(input.value),preferences=quickPrefs();
+  const result=quickSearchResults(quickSearchIndex(),token,quickMode==='pinned'?preferences.pins:preferences.recent);
  const groups={customer:'客戶',product:'產品',supplier:'供應商',note:'隨手記',quote:'報價'};
  root.replaceChildren();
  if(!result.length){const line=document.createElement('p');line.className='muted';line.textContent=token?'沒有符合的本機資料。':'尚無此類捷徑；可搜尋條目後加入。';root.append(line);return;}
- for(const item of result.slice(0,24)){
+ for(const item of result){
   const line=document.createElement('div');line.className='actions';
   const open=document.createElement('button');open.className='secondary';open.type='button';open.textContent=groups[item.kind]+'｜'+item.title;
   open.onclick=()=>{
+   const current=quickSearchIndex().byId.get(item.id);
+   if(!current){renderQuickSearch();return;}
    $('localQuickSearch').open=false;
-   if(item.kind==='customer'){openTab('customers');recordTrail=[listContext()];showCustomer360(item.key);updateFloatingBack();}
-   else showRecord(item.kind,item.key);
+   if(current.kind==='customer'){openTab('customers');recordTrail=[listContext()];showCustomer360(current.key);updateFloatingBack();}
+   else showRecord(current.kind,current.key);
   };
   const pin=document.createElement('button');pin.className='secondary';pin.type='button';pin.textContent=preferences.pins.includes(item.id)?'取消置頂':'置頂';pin.setAttribute('aria-label',pin.textContent+' '+item.title);
-  pin.onclick=()=>{const p=quickPrefs();p.pins=p.pins.includes(item.id)?p.pins.filter(x=>x!==item.id):[item.id,...p.pins].slice(0,30);if(writeQuick(p))renderQuickSearch();else toast('裝置無法保存置頂。');};
+  pin.onclick=()=>{if(!quickSearchIndex().byId.has(item.id)){renderQuickSearch();return;}const p=quickPrefs();p.pins=p.pins.includes(item.id)?p.pins.filter(x=>x!==item.id):[item.id,...p.pins].slice(0,30);if(writeQuick(p))renderQuickSearch();else toast('裝置無法保存置頂。');};
   line.append(open,pin);root.append(line);
  }
 }
-$('localQuickSearch').addEventListener('toggle',renderQuickSearch);
+$('localQuickSearch').addEventListener('toggle',()=>{
+ if($('localQuickSearch').open)renderQuickSearch();
+ else{clearTimeout(quickTimer);quickIndexMemo=null;$('localQuickResults').replaceChildren();}
+});
+window.addEventListener('storage',e=>{
+ if(e.key===null||quickDataKeys.includes(e.key)){quickIndexMemo=null;renderQuickSearch();}
+});
 $('localQuickQuery').oninput=()=>{clearTimeout(quickTimer);quickTimer=setTimeout(renderQuickSearch,150);};
 $('openSharedQuickSearch').onclick=()=>{
  const query=$('localQuickQuery').value.slice(0,100);
