@@ -318,10 +318,44 @@
  .cloud-footer{display:flex;justify-content:flex-end;margin-top:4px}.cloud-footer button{min-height:44px}
  #phoneNotificationSettings #pushHostButton{min-height:44px}
 }
+@media screen{
+ .app-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
+ .app-heading>div{display:flex;gap:5px}.app-heading button{min-height:44px;padding:5px 8px;font-size:.84rem}
+ .head h1{font-size:clamp(17px,4.4vw,23px);margin:0}
+ #panel-home{background:white;border-radius:10px;padding:8px 10px}
+ .home-dashboard h2{font-size:1rem;margin:6px 0}
+ .home-dashboard h2 small{font-size:.73rem;font-weight:500;color:#52657b}
+ .home-dashboard section{padding:6px 0;border-bottom:1px solid #e1e9f0}
+ .global-search{padding:8px 10px!important;background:#fff}
+ .global-search .quick-quote-line{margin-bottom:6px}
+ .global-search-filters{display:grid;grid-template-columns:repeat(6,minmax(44px,1fr));gap:4px;overflow:auto;margin:6px 0}
+ .global-search-filters button{font-size:.83rem;min-height:44px;padding:3px;white-space:nowrap}
+ .global-search-filters button[aria-pressed=false]{background:#e7eefb;color:#163f77}
+ #globalSearchResults h3{margin:6px 0 2px;font-size:.9rem}
+ #globalSearchResults button{display:block;width:100%;min-height:44px;text-align:left;border-radius:5px;background:white;color:#193d63;border-bottom:1px solid #e4eaf0;overflow-wrap:anywhere}
+ #globalSearchStatus{margin:4px 0;font-size:.79rem}
+
+ .home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .home-grid button,.home-search button{min-height:44px;border-radius:9px;font-weight:650}
+ .home-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+ .home-search input{height:44px;font-size:16px}
+ .home-counts button{display:flex;justify-content:space-between;align-items:center}
+ .quick-quote-line{display:flex;gap:8px;align-items:center}.quick-quote-line h2{margin:0}
+ #panel-quotes.quick-quote>.card:first-child{display:none}
+ html.crm-quick-mode .app-heading,html.crm-quick-mode .head+nav,html.crm-quick-mode #localQuickSearch{display:none}
+ #panel-quotes.quick-quote #saveQuote,#panel-quotes.quick-quote #exportPdf{display:none}
+ #panel-quotes.quick-quote .quick-quote-primary,#panel-quotes.quick-quote .items .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ #panel-quotes.quick-quote .items .grid>div:has(.it-spec){grid-column:1/-1}
+ #panel-quotes.quick-quote .items{padding:4px 5px}
+ #panel-quotes.quick-quote label{margin:3px 0 2px}
+ #panel-quotes.quick-quote :is(button,input){min-height:44px}
+ #quoteAdvanced summary{min-height:40px;align-content:center}
+ #panel-cloud.quick-entry-host>.cloud-footer{display:none}
+}
 </style>
 </head>
 <body><div class="app">
-<header class="head"><h1>鴻繽科技 CRM</h1></header>
+<header class="head app-heading"><h1>鴻繽科技 CRM</h1><div><button id="homeNavigate" type="button" class="secondary" aria-label="CRM 首頁">首頁</button><button id="homeNotifications" type="button" class="secondary" aria-label="通知">通知 <span id="homeUnread" hidden></span></button><button id="homeSettings" type="button" class="secondary" aria-label="設定">⚙</button></div></header>
 <nav class="nav" aria-label="主要功能">
 <button type="button" data-tab="cloud" class="cloudTab active" aria-label="雲端記事與任務">雲端工作區</button>
 <button type="button" data-tab="customers">客戶管理</button>
@@ -346,34 +380,48 @@
  <div class="card">
   <div class="detail-top"><span class="muted">資料檢視 · 唯讀</span><button id="recordDetailBack" type="button" class="secondary">返回上一層</button></div>
   <h2 id="recordDetailTitle"></h2>
-  <div id="recordDetailBody"></div>
+  <div id="recordQuickOperations" class="home-grid" hidden></div><div id="recordDetailBody"></div>
   <div class="actions"><button id="recordDetailEdit" type="button">編輯這筆資料</button>
   <button id="recordDetailCopyQuote" type="button" class="secondary" hidden>複製成新報價</button>
   <button id="recordDetailDelete" type="button" class="danger" hidden>刪除這則隨手記</button></div>
  </div>
 </section>
+<button id="globalRecordBack" class="secondary" type="button" hidden>〈 返回搜尋結果</button>
+<section id="panel-search" class="panel global-search" hidden>
+ <div class="quick-quote-line"><button id="closeGlobalSearch" type="button" class="secondary">〈 返回</button><h2>全域搜尋</h2></div>
+ <div class="home-search"><input id="globalSearchInput" type="search" aria-label="搜尋已存與已讀資料" placeholder="客戶、品號、記事、任務…"><button id="clearGlobalSearch" class="secondary" type="button" aria-label="清除搜尋">×</button></div>
+ <div id="globalSearchFilters" role="group" aria-label="資料類型" class="global-search-filters">
+  <button type="button" data-search-type="all" aria-pressed="true">全部</button><button type="button" data-search-type="customers" aria-pressed="false">客戶</button><button type="button" data-search-type="products" aria-pressed="false">產品</button><button type="button" data-search-type="notes" aria-pressed="false">記事</button><button type="button" data-search-type="orders" aria-pressed="false">訂貨</button><button type="button" data-search-type="tasks" aria-pressed="false">任務</button>
+ </div>
+ <p id="globalSearchStatus" class="muted" role="status"></p><div id="globalSearchResults"></div>
+</section>
+<section class="panel home-dashboard" id="panel-home" hidden aria-label="CRM 首頁">
+ <div class="home-search"><input id="homeSearch" type="search" aria-label="搜尋客戶、產品、記事" placeholder="搜尋客戶、產品、記事…"><button id="homeSearchOpen" type="button" class="secondary">搜尋</button></div>
+ <section aria-label="快速操作"><h2>快速操作</h2><div class="home-grid">
+  <button type="button" data-quick-kind="note">＋ 快速記事</button><button type="button" data-quick-kind="order">＋ 快速訂貨</button>
+  <button type="button" data-quick-kind="task">＋ 快速任務</button><button type="button" data-quick-kind="quote">＋ 快速報價</button>
+ </div></section>
+ <section aria-label="今日工作"><h2>今日工作 <small id="homeAsOf">尚未讀取</small></h2><div class="home-grid home-counts">
+  <button type="button" class="secondary" data-home-view="tasks">待辦任務 <b id="homeOpenTasks">—</b></button>
+  <button type="button" class="secondary" data-home-view="orders">待到貨 <b id="homeLateOrders">—</b></button>
+  <button type="button" class="secondary" data-home-view="tasks">逾期任務 <b id="homeOverdue">—</b></button>
+  <button type="button" class="secondary" data-home-view="notifications">未讀 <b id="homeUnreadCount">—</b></button>
+ </div></section>
+ <section aria-label="常用功能"><h2>常用功能</h2><div class="home-grid">
+  <button class="secondary" data-home-tab="customers">客戶資料</button><button class="secondary" data-home-tab="products">產品資料</button>
+  <button class="secondary" data-home-view="notes">共用記事</button><button class="secondary" data-home-view="orders">訂貨管理</button>
+  <button class="secondary" data-home-view="tasks">任務管理</button><button class="secondary" data-home-tab="quotes">報價管理</button>
+ </div></section>
+ <div class="row"><button type="button" id="homePinned" class="secondary">置頂項目 ＞</button><button type="button" id="homeRecent" class="secondary">最近使用 ＞</button></div>
+</section>
 <section class="panel" id="panel-quotes" hidden>
 <div class="card"><h2>報價單</h2><div class="row"><input id="quoteSearch" type="search" placeholder="搜尋客戶、報價編號"><button id="newQuote">＋ 新增報價</button></div><div class="actions"><button id="resumeQuoteLocalDraft" type="button" class="secondary" hidden>繼續本機報價草稿</button><button id="discardQuoteLocalDraft" type="button" class="weak" hidden>捨棄本機草稿</button></div><div id="quoteList"></div></div>
 <div class="card editor" id="quoteEditor" hidden>
-<h2 id="quoteEditorTitle">新增報價</h2><p id="quoteLocalDraftStatus" class="muted" role="status"></p>
-<div class="grid">
-<div><label for="qdNo">報價編號</label><input id="qdNo"></div>
-<div><label for="qdDate">日期</label><input id="qdDate" type="date"></div>
-<div><label for="qdCustomer">客戶名稱</label><input id="qdCustomer" list="customerNames" placeholder="輸入或選取客戶"></div>
-<div><label for="qdContact">聯絡人</label><input id="qdContact"></div>
-<div><label for="qdTel">電話</label><input id="qdTel" inputmode="tel"></div>
-<div><label for="qdFax">傳真</label><input id="qdFax" inputmode="tel"></div>
-<div><label for="qdDelivery">交貨時間</label><input id="qdDelivery"></div>
-<div><label for="qdPayment">付款條件</label><input id="qdPayment"></div>
-<div class="wide"><label for="qdPlace">交貨地點</label><input id="qdPlace"></div>
-<div><label for="qdValid">有效期限</label><input id="qdValid"></div>
-<div><label for="qdSales">業務代表</label><input id="qdSales"></div>
-<div><label for="qdSalesTel">業務電話</label><input id="qdSalesTel" inputmode="tel"></div>
-<div class="wide"><label for="qdNotes">備註</label><textarea id="qdNotes"></textarea></div>
-</div>
+<div class="quick-quote-line"><button id="quickQuoteBack" type="button" class="secondary" hidden>〈 返回</button><h2 id="quoteEditorTitle">新增報價</h2></div><p id="quoteLocalDraftStatus" class="muted" role="status"></p>
+<div class="grid quick-quote-primary"><div><label for="qdCustomer">客戶名稱</label><input id="qdCustomer" list="customerNames" placeholder="輸入或選取客戶"></div><div><label for="qdContact">聯絡人</label><input id="qdContact"></div><div><label for="qdDate">日期</label><input id="qdDate" type="date"></div></div>
 <h3>報價品項</h3><div id="quoteItems"></div>
 <button type="button" id="addQuoteItem" class="secondary">＋ 新增品項</button>
-<div class="actions"><button id="saveQuote" type="button">儲存報價</button><button id="previewQuote" class="secondary" type="button">預覽／列印</button><button id="exportPdf" class="secondary" type="button">下載 PDF</button><button id="cancelQuote" class="weak" type="button">關閉編輯</button></div>
+<details id="quoteAdvanced" open><summary>更多報價設定</summary><div class="grid"><div><label for="qdNo">報價編號</label><input id="qdNo"></div><div><label for="qdTel">電話</label><input id="qdTel" inputmode="tel"></div><div><label for="qdFax">傳真</label><input id="qdFax" inputmode="tel"></div><div><label for="qdDelivery">交貨時間</label><input id="qdDelivery"></div><div><label for="qdPayment">付款條件</label><input id="qdPayment"></div><div class="wide"><label for="qdPlace">交貨地點</label><input id="qdPlace"></div><div><label for="qdValid">有效期限</label><input id="qdValid"></div><div><label for="qdSales">業務代表</label><input id="qdSales"></div><div><label for="qdSalesTel">業務電話</label><input id="qdSalesTel" inputmode="tel"></div><div class="wide"><label for="qdNotes">備註</label><textarea id="qdNotes"></textarea></div></div></details><div class="actions"><button id="quickQuoteDraft" type="button" class="secondary" hidden>存草稿</button><button id="saveQuote" type="button">儲存報價</button><button id="previewQuote" class="secondary" type="button">預覽／列印</button><button id="exportPdf" class="secondary" type="button">下載 PDF</button><button id="cancelQuote" class="weak" type="button">關閉編輯</button></div>
 <div id="pdfNotice" class="muted"></div>
 </div>
 <div id="quotePreview" class="card" hidden><h2>報價預覽</h2><div class="actions"><button id="printQuote" type="button">列印／儲存 PDF</button><button id="hideQuotePreview" class="secondary" type="button">關閉預覽</button></div><div id="printNotice" class="muted" role="status" aria-live="polite"></div><div id="quotePreviewPages"></div></div>
@@ -483,9 +531,10 @@
 </section>
 <section class="panel" id="panel-cloud">
  <div class="card" id="hostPrivateNoteTabs" hidden><div class="actions personal-note-tabs" role="group" aria-label="本機筆記分頁"><button type="button" id="hostReturnQuickNote" class="secondary" aria-pressed="false">隨手記</button><button type="button" aria-pressed="true">記事</button></div><p id="hostPrivateCompatibility" class="muted" role="status" hidden></p></div>
+ <p id="quickBridgeStatus" class="muted" role="status" hidden></p><button id="quickBridgeCancel" class="secondary" type="button" hidden>〈 返回原頁</button>
  <div id="calendarLoginGuide" class="card" hidden><span>先登入 Google 帳號，再繼續日曆連線。</span> <button type="button" id="calendarLoginReturn" class="secondary">登入後返回日曆設定</button></div>
  <div class="card" id="hostBackupTools" hidden><button id="hostReturnBackup" type="button" class="secondary">← 返回備份專區</button><p id="hostBackupCompatibility" class="muted" hidden>進階備份尚未就緒。你可以回到備份專區稍後重試，資料不會被清除。</p></div>
- <iframe id="cloudWorkspace" class="cloudWorkspace" title="鴻繽 CRM 雲端記事與任務" loading="eager" scrolling="no" src="/honbin-crm-auth-test/workspace-v2.html?embedded=1&v=20261208-layout5" data-src="/honbin-crm-auth-test/workspace-v2.html?embedded=1&v=20261208-layout5"></iframe>
+ <iframe id="cloudWorkspace" class="cloudWorkspace" title="鴻繽 CRM 雲端記事與任務" loading="eager" scrolling="no" src="/honbin-crm-auth-test/workspace-v2.html?embedded=1&v=20261208-flow6" data-src="/honbin-crm-auth-test/workspace-v2.html?embedded=1&v=20261208-flow6"></iframe>
  <div class="cloud-footer"><button id="cloudBackToTop" type="button" class="weak">↑ 回頂端</button></div>
 </section>
 <section class="panel" id="panel-settings" hidden>
@@ -514,7 +563,7 @@
 </div>
 </section>
 <section class="panel" id="panel-backup" hidden>
-<div class="card"><h2>完整資料備份</h2><p>包含本人可讀取的雲端記事、任務、訂貨及本機資料。備份後請執行檔案驗證。</p><div class="actions"><a id="openCloudBackup" class="backup-tool-link" href="/honbin-crm-auth-test/workspace-v2.html?v=20261208-refine#crm-backup-advanced">進階：移轉備份與檔案驗證</a></div></div><div class="card"><h2>本機儲存與備份</h2>
+<div class="card"><div class="actions"><button id="openCloudPrivateBackup" class="secondary" type="button">私人記事及附件備份</button></div><h2>完整資料備份</h2><p>包含本人可讀取的雲端記事、任務、訂貨及本機資料。備份後請執行檔案驗證。</p><div class="actions"><a id="openCloudBackup" class="backup-tool-link" href="/honbin-crm-auth-test/workspace-v2.html?v=20261208-refine#crm-backup-advanced">進階：移轉備份與檔案驗證</a></div></div><div class="card"><h2>本機儲存與備份</h2>
 <p>資料直接儲存在這台 iPhone 的瀏覽器。請定期備份到「檔案」或 iCloud Drive，避免更換手機或清除 Safari 資料時遺失。</p>
 <div id="storageStatus" class="muted"></div>
 <div class="actions"><button id="downloadBackup">下載 CRM 備份檔</button></div>
@@ -554,7 +603,7 @@
 <button type="button" id="backToTop" aria-label="回到頁面最上方" title="回到最上方" hidden><span aria-hidden="true">↑</span> 回頂端</button>
 <!-- 舊版 Service Worker 相容註記：r73-fixes.js 只作識別，不載入舊功能。 -->
 <script src="./quote-vector-pdf.js?v=20261130-price-unit-20261118-ttf-margin-20261112-quote-letterhead-v3" defer></script>
-<script src="./simple-core.js?v=20261208-layout5-opt-quick3-compat2-timeline1-private1-cloud-home4-20261204-cell-fix-20261130-price-unit-20261112-push-content-20261112-letterhead-v3-20261028-calendar-backup" defer></script>
+<script src="./simple-core.js?v=20261208-flow6-opt-quick3-compat2-timeline1-private1-cloud-home4-20261204-cell-fix-20261130-price-unit-20261112-push-content-20261112-letterhead-v3-20261028-calendar-backup" defer></script>
 <script type="module" src="./owner-prices.mjs?v=20261022"></script>
 <script type="module" src="./calendar-ics-ui.mjs?v=20261027a"></script>
 <script type="module" src="./calendar-google-sync-ui.mjs?v=20261029-pause-preference"></script>
@@ -570,7 +619,7 @@
  new MutationObserver(compactPushStatus).observe(pushStatus,{childList:true,characterData:true,subtree:true});
  compactPushStatus();
 </script>
-<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-layout5').catch(()=>{}))}</script>
+<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-flow6').catch(()=>{}))}</script>
 </body></html>
 
 

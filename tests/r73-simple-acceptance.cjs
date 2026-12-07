@@ -28,7 +28,7 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
   'iPhone 主標題高度壓縮至 65px 以下，增加內容可用空間');
  check(await page.locator('.nav').evaluate(el=>{const r=el.getBoundingClientRect();return r.height<115&&getComputedStyle(el).gridTemplateColumns.split(' ').length===5}),
   'iPhone 十個功能入口分成兩排，不留孤立的第四排');
- check(await page.locator('#panel-cloud').isVisible()&&await page.locator('#cloudWorkspace').count()===1,'預設開啟同一個雲端工作區，不在背景載入第二份');
+ check(await page.locator('#panel-home').isVisible()&&await page.locator('#panel-home [data-quick-kind]').count()===4&&await page.locator('#cloudWorkspace').count()===1,'首頁有四個快速表單，雲端工作區仍只一份');
  await page.locator('[data-tab="cloud"]').click();
  check(await page.locator('#panel-cloud').isVisible()&&
   (await page.locator('#cloudWorkspace').getAttribute('src'))===(await page.locator('#cloudWorkspace').getAttribute('data-src')) && /^\/honbin-crm-auth-test\/workspace-v2\.html\?embedded=1&v=/i.test(await page.locator('#cloudWorkspace').getAttribute('src')),

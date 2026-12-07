@@ -98,6 +98,11 @@ function showRecord(kind,key,push=true){
  }
  if(push){recordTrail.push(listContext());rememberQuick(kind,key,record);}
  recordView={kind,key:String(key)};editorFromRecord=null;currentTab=tab;
+ const tools=$('recordQuickOperations');tools.replaceChildren();tools.hidden=kind!=='product';
+ if(kind==='product')for(const [k,label] of [['order','＋訂貨'],['quote','＋報價']]){
+  const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent=label;
+  btn.onclick=()=>startQuick(k,{product:record,customer:record.customerName||''});tools.append(btn);
+ }
  document.querySelectorAll('.panel').forEach(p=>{p.hidden=true;p.classList.remove('is-editing')});
  document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-selected',String(b.dataset.tab===tab))});
  $('recordDetailTitle').textContent=name;
@@ -143,7 +148,7 @@ function goBackView(){
  updateFloatingBack();
 }
 
-function openTab(tab,{localPrivate=false,backupTools=false}={}){if(currentTab==='quotes'&&tab!=='quotes')saveQuoteLocalDraft();privateNoteHostMode=tab==='cloud'&&localPrivate;backupHostMode=tab==='cloud'&&backupTools;recordView=null;recordTrail=[];editorFromRecord=null;customerDetailEditing=false;creatingNote=false;$('noteEditor').hidden=true;$('recordDetail').hidden=true;$('floatingGoBack').hidden=true;document.querySelectorAll('.panel').forEach(p=>p.classList.remove('is-editing'));if(!['quotes','customers','calendar','projects','suppliers','products','notes','cloud','backup','settings'].includes(tab))tab='quotes';currentTab=tab;document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-selected',String(b.dataset.tab===tab))});document.querySelectorAll('.panel').forEach(p=>p.hidden=p.id!=='panel-'+tab);if(tab==='quotes')renderQuotes();if(tab==='customers'){ $('customerListCard').hidden=false; $('customer360').hidden=true; customer360Name=null; renderCustomers() }if(tab==='calendar')renderCalendar();if(tab==='projects')renderProjects();if(tab==='suppliers')renderSuppliers();if(tab==='products')renderProducts();if(tab==='notes')renderNotes();if(tab==='cloud'){const frame=$('cloudWorkspace');if(!frame.getAttribute('src'))frame.src=frame.dataset.src;else queueCloudSize();syncPrivateNoteHost();}if(tab==='backup')renderStorage();if(tab==='settings')$('calendarExportSelectedDate').textContent='目前選定日期：'+selectedDate+'（可在待辦日曆切換）';window.scrollTo({top:0,behavior:'instant'});updateFloatingBack();updateBackToTop()}
+function openTab(tab,{localPrivate=false,backupTools=false,privateBackup=false}={}){if(currentTab==='quotes'&&tab!=='quotes')saveQuoteLocalDraft();privateNoteHostMode=tab==='cloud'&&localPrivate;backupHostMode=tab==='cloud'&&backupTools;privateBackupMode=backupHostMode&&privateBackup;recordView=null;recordTrail=[];editorFromRecord=null;customerDetailEditing=false;creatingNote=false;$('noteEditor').hidden=true;$('recordDetail').hidden=true;$('floatingGoBack').hidden=true;document.querySelectorAll('.panel').forEach(p=>p.classList.remove('is-editing'));if(!['home','search','quotes','customers','calendar','projects','suppliers','products','notes','cloud','backup','settings'].includes(tab))tab='quotes';currentTab=tab;document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-selected',String(b.dataset.tab===tab))});document.querySelectorAll('.panel').forEach(p=>p.hidden=p.id!=='panel-'+tab);if(tab==='home')requestHomeSummary();if(tab==='quotes')renderQuotes();if(tab==='customers'){ $('customerListCard').hidden=false; $('customer360').hidden=true; customer360Name=null; renderCustomers() }if(tab==='calendar')renderCalendar();if(tab==='projects')renderProjects();if(tab==='suppliers')renderSuppliers();if(tab==='products')renderProducts();if(tab==='notes')renderNotes();if(tab==='cloud'){const frame=$('cloudWorkspace');if(!frame.getAttribute('src'))frame.src=frame.dataset.src;else queueCloudSize();syncPrivateNoteHost();}if(tab==='backup')renderStorage();if(tab==='settings')$('calendarExportSelectedDate').textContent='目前選定日期：'+selectedDate+'（可在待辦日曆切換）';window.scrollTo({top:0,behavior:'instant'});updateFloatingBack();updateBackToTop()}
 function customerEntries(){const m=getMaster().customers,c=getCRM().customers,map=new Map();m.forEach(x=>{const key=norm(x.name);if(key)map.set(key,{...x,legacyId:c.find(v=>norm(v.name)===key)?.id})});c.forEach(x=>{const key=norm(x.name);if(key&&!map.has(key))map.set(key,{name:x.name,legacyId:x.id})});return [...map.values()].sort((a,b)=>String(a.name).localeCompare(String(b.name),'zh-Hant'))}
 function datalist(id,values){const n=$(id);if(!n)return;n.replaceChildren(...[...new Set(values.filter(Boolean).map(x=>String(x).trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-Hant')).map(s=>{const o=document.createElement('option');o.value=s;return o}))}
 function fillCustomerNames(){
@@ -233,7 +238,7 @@ function copyViewedQuote(){
 function quoteData(){const fields={};QUOTE_FIELDS.forEach(k=>fields[k]=field(k));return {fields,items:collectItems()}}
 function validateQuote(x){if(!x.fields.qdCustomer){alert('請輸入報價客戶');return false}if(!x.fields.qdNo){alert('請輸入報價編號');return false}if(!x.items.some(i=>i.name)){alert('請至少輸入一個品項');return false}if(x.items.some(i=>!Number.isFinite(i.qty)||i.qty<=0||!Number.isFinite(Number(i.price||0))||Number(i.price||0)<0)){alert('數量需大於 0，單價不可為負數');return false}return true}
 function saveQuote(){const data=quoteData();if(!validateQuote(data))return;const list=getQuotes(),i=list.findIndex(x=>editQuoteId!=null&&String(x.id)===String(editQuoteId));const duplicate=list.some((x,j)=>j!==i&&norm(x.fields?.qdNo)===norm(data.fields.qdNo));if(duplicate&&(i<0||norm(list[i]?.fields?.qdNo)!==norm(data.fields.qdNo))){alert('報價編號已存在。為保護舊資料，請使用不同編號。');return}
- const existing=i>=0?list[i]:null;if(editQuoteId!=null&&(!existing||JSON.stringify(existing)!==quoteEditBaseline)){toast('正式報價已變動，未覆蓋；請重新開啟。');return;}const next={...(existing||{}),id:existing?.id??uniqueId(),fields:data.fields,items:data.items};if(i>=0)list[i]=next;else list.unshift(next);if(!store(KEYS.quotes,list))return;editQuoteId=next.id;quoteEditBaseline=JSON.stringify(next);if(quoteDraftInUse&&quoteEditorDirty&&quoteEditorIdentity===quoteDraftIdentity)discardQuoteLocalDraft();quoteEditorDirty=false;$('quoteLocalDraftStatus').textContent='';renderQuotes();toast('正式報價已儲存');if(editorFromRecord?.kind==='quote')finishRecordEdit(next.id)}
+ const existing=i>=0?list[i]:null;if(editQuoteId!=null&&(!existing||JSON.stringify(existing)!==quoteEditBaseline)){toast('正式報價已變動，未覆蓋；請重新開啟。');return;}const next={...(existing||{}),id:existing?.id??uniqueId(),fields:data.fields,items:data.items};if(i>=0)list[i]=next;else list.unshift(next);if(!store(KEYS.quotes,list))return;editQuoteId=next.id;quoteEditBaseline=JSON.stringify(next);if(quoteDraftInUse&&quoteEditorDirty&&quoteEditorIdentity===quoteDraftIdentity)discardQuoteLocalDraft();quoteEditorDirty=false;$('quoteLocalDraftStatus').textContent='';renderQuotes();toast('正式報價已儲存');if(quickSession?.kind==='quote'){finishQuick();return;}if(editorFromRecord?.kind==='quote')finishRecordEdit(next.id)}
 /* R73 confirmed paper markup; originally in rollback branch (five columns, unchanged business wording). */
 const LEGACY_QUOTE_PAPER="<div class=\"quote-paper\" >\n      <div class=\"q-letterhead\"><img class=\"q-letterhead-img\" src=\"quote-letterhead-20261112-v3.png\" alt=\"鴻繽科技原始公司報價抬頭\"></div>\n      <div class=\"q-title\">報價單</div>\n      <div class=\"q-party\">\n        <div><div class=\"q-party-row\"><span class=\"q-party-label\">Messers.</span><b id=\"qpCustomer\"></b></div><div class=\"q-party-row\"><span></span><span>TEL： <span id=\"qpTel\"></span></span></div><div class=\"q-party-row\"><span></span><span>FAX： <span id=\"qpFax\"></span></span></div></div>\n        <div><div>NO： <span id=\"qpNo\"></span></div><div>DATE： <span id=\"qpDate\"></span></div><div>聯絡人： <span id=\"qpContact\"></span></div></div>\n      </div>\n      <table class=\"q-table\"><thead><tr><th>品名</th><th>品號</th><th>規格</th><th>單價 (NT)</th><th>MOQ</th></tr></thead><tbody id=\"qpItems\"></tbody></table>\n      <div class=\"q-terms\">交貨日期：<span id=\"qpDelivery\"></span><br>付款條件：<span id=\"qpPayment\"></span><br>交貨地點：<span id=\"qpPlace\"></span><br>有效期限：<span id=\"qpValid\"></span><br>單筆交易未滿伍仟元整需自行負擔運費<br>報價單價格不含 5% 營業稅</div>\n      <div class=\"q-notes\">備　註：<br><span id=\"qpNotes\"></span></div>\n      <div class=\"q-sales\">業務代表：　<span id=\"qpSales\"></span> <span id=\"qpSalesTel\"></span></div>\n    </div>";
 function quoteSheets(data){
@@ -817,6 +822,12 @@ function showCustomer360(name){
  $('customerListCard').hidden=true;
  $('customer360').hidden=false;
  $('customer360').scrollIntoView({block:'start'});
+ const shortcut=document.createElement('div');shortcut.className='actions';
+ for(const [kind,label] of [['note','＋記事'],['order','＋訂貨'],['task','＋任務'],['quote','＋報價']]){
+  const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent=label;btn.onclick=()=>startQuick(kind,{customer:name});shortcut.append(btn);
+ }
+ $('customer360Content').prepend(shortcut);
+
 }
 const QUICK_PREF='honbin_crm_quick_workspace_v1';
 const quickKey=(kind,key,record)=>kind==='product'?JSON.stringify([kind,productModel(record),productSupplier(record),productName(record)]):kind==='supplier'?JSON.stringify([kind,supplierName(record)]):JSON.stringify([kind,String(key)]);
@@ -950,7 +961,7 @@ $('recordDetailBack').onclick=goBackView;
 $('recordDetailEdit').onclick=editCurrentRecord;
 $('recordDetailBody').onclick=e=>{const b=e.target.closest('[data-record-kind][data-record-id]');if(b)showRecord(b.dataset.recordKind,b.dataset.recordId)};
 $('floatingGoBack').onclick=goBackView;
-document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>openTab(b.dataset.tab)));
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{if(quickSession)finishQuick();searchRecordOpen=false;$('globalRecordBack').hidden=true;openTab(b.dataset.tab)}));
 $('quoteSearch').addEventListener('input',renderQuotes);$('newQuote').onclick=()=>editQuote(null);$('quoteList').onclick=e=>{const b=e.target.closest('[data-quote]');if(b)showRecord('quote',b.dataset.quote)};
 $('qdCustomer').addEventListener('change',()=>{const c=customerByName(field('qdCustomer'));if(c){if(!field('qdContact'))$('qdContact').value=c.contact||'';if(!field('qdTel'))$('qdTel').value=c.tel||'';if(!field('qdFax'))$('qdFax').value=c.fax||''}});
 $('addQuoteItem').onclick=()=>{addItem();quoteEditorDirty=true;saveQuoteLocalDraft()};
@@ -958,7 +969,7 @@ $('resumeQuoteLocalDraft').onclick=resumeQuoteLocalDraft;
 $('discardQuoteLocalDraft').onclick=()=>{if(confirm('捨棄本機報價草稿？正式報價不受影響。')){discardQuoteLocalDraft();quoteEditorDirty=false;}};
 $('quoteEditor').addEventListener('input',()=>{quoteEditorDirty=true;saveQuoteLocalDraft()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveQuoteLocalDraft()});
-window.addEventListener('pagehide',saveQuoteLocalDraft);$('saveQuote').onclick=saveQuote;$('previewQuote').onclick=previewQuote;$('printQuote').onclick=printQuote;$('exportPdf').onclick=pdfQuote;$('hideQuotePreview').onclick=()=>$('quotePreview').hidden=true;$('cancelQuote').onclick=()=>{saveQuoteLocalDraft();if(editorFromRecord?.kind==='quote')finishRecordEdit();else $('quoteEditor').hidden=true};
+window.addEventListener('pagehide',saveQuoteLocalDraft);$('saveQuote').onclick=saveQuote;$('previewQuote').onclick=previewQuote;$('printQuote').onclick=printQuote;$('exportPdf').onclick=pdfQuote;$('hideQuotePreview').onclick=()=>$('quotePreview').hidden=true;$('cancelQuote').onclick=()=>{saveQuoteLocalDraft();if(quickSession?.kind==='quote'){finishQuick();return;}if(editorFromRecord?.kind==='quote')finishRecordEdit();else $('quoteEditor').hidden=true};
 $('customerSearch').addEventListener('input',renderCustomers);$('newCustomer').onclick=()=>editCustomer(null);$('customerList').onclick=e=>{const b=e.target.closest('[data-customer]');if(b){recordTrail=[listContext()];showCustomer360(b.dataset.customer);updateFloatingBack()}};$('closeCustomer360').onclick=()=>{$('customer360').hidden=true;$('customerListCard').hidden=false;customer360Name=null;$('customerEditor').hidden=true;recordTrail=[];updateFloatingBack();$('customerListCard').scrollIntoView({block:'start'})};$('customer360Content').onclick=e=>{const t=e.target;if(t.closest('[data-customer-edit]')){editCustomer(t.closest('[data-customer-edit]').dataset.customerEdit);return}let b=t.closest('[data-customer-quote]');if(b){showRecord('quote',b.dataset.customerQuote);return}b=t.closest('[data-customer-project]');if(b){showRecord('project',b.dataset.customerProject);return}b=t.closest('[data-customer-todo]');if(b){const rec=todoItems().find(x=>String(x.id)===String(b.dataset.customerTodo));if(rec?.date){selectedDate=rec.date;monthDate=new Date(rec.date+'T12:00:00')}showRecord('todo',b.dataset.customerTodo)}};$('saveCustomer').onclick=saveCustomer;$('cancelCustomer').onclick=()=>{$('customerEditor').hidden=true;if(customerDetailEditing){customerDetailEditing=false;$('panel-customers').classList.remove('is-editing');if(customer360Name)showCustomer360(customer360Name);updateFloatingBack()}};
 function shiftMonth(delta){const d=Math.max(1,Number(selectedDate.slice(-2))||1);monthDate=new Date(monthDate.getFullYear(),monthDate.getMonth()+delta,1);const max=new Date(monthDate.getFullYear(),monthDate.getMonth()+1,0).getDate();selectedDate=localDate(new Date(monthDate.getFullYear(),monthDate.getMonth(),Math.min(d,max)));renderCalendar()}
 function selectMonth(y,m){const day=Math.min(Number(selectedDate.slice(-2))||1,new Date(y,m+1,0).getDate());monthDate=new Date(y,m,1);selectedDate=localDate(new Date(y,m,day));renderCalendar()}
@@ -1004,13 +1015,147 @@ document.addEventListener('keydown',e=>{
   if(next.matches('input[type="text"],input:not([type])')&&typeof next.select==='function')next.select();
 },true);
 
+let quickSession=null,homeSummary=null;
+function requestHomeSummary(){
+ if(homeSummary)paintHomeSummary(homeSummary);
+ document.getElementById('cloudWorkspace')?.contentWindow?.postMessage({type:'HONBIN_HOME_SUMMARY_ONLY'},location.origin);
+}
+function paintHomeSummary(summary){
+ for(const [id,value] of [['homeOpenTasks',summary.open],['homeLateOrders',summary.orders],['homeOverdue',summary.overdue],['homeUnreadCount',summary.unread]]){
+  $(id).textContent=Number.isSafeInteger(value)&&value>=0?String(value):'—';
+ }
+ $('homeUnread').hidden=!(summary.unread>0);$('homeUnread').textContent=summary.unread>0?String(summary.unread):'';
+ $('homeAsOf').textContent=summary.at>0?'已讀資料 · '+new Date(summary.at).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}):'尚未讀取';
+}
+function cloudPost(type,data={}){
+ $('cloudWorkspace')?.contentWindow?.postMessage({type,...data},location.origin);
+}
+function quickFormContext(context){
+ const customer=context.customer?String(context.customer).slice(0,130):'';
+ const product=context.product||null;
+ const alias=customer&&norm(customer);
+ return {customer,product:product?{name:productName(product),model:productModel(product),unit:String(product.unit??product.salesUnit??product.inventoryUnit??'').slice(0,20),supplier:productSupplier(product)}:null,
+  customers:customerEntries().slice(0,1250).map(c=>[String(c.name).slice(0,130),String(c.shortName??c.alias??c.abbreviation??'').slice(0,80)]),
+  products:getMaster().products.filter(Boolean).slice(0,2500).map(p=>[productName(p),productModel(p),String(p.unit??p.salesUnit??p.inventoryUnit??'').slice(0,20),productSupplier(p),String(p.customerName??p.customer??'').slice(0,130)])};
+}
+function startQuick(kind,context={}){
+ if(!['note','order','task','quote'].includes(kind))return;
+ if(quickSession){toast('請先返回或保存目前的快速作業。');return;}
+ const previous={tab:currentTab,scroll:window.scrollY,record:recordView?{...recordView}:null,customer:currentTab==='customers'&&!$('customer360').hidden?customer360Name:null};
+ quickSession={kind,previous,id:crypto.randomUUID(),context:quickFormContext(context)};
+ document.documentElement.classList.add('crm-quick-mode');
+ if(kind==='quote'){
+  openTab('quotes');editQuote(null);$('panel-quotes').classList.add('quick-quote');
+  $('quickQuoteBack').hidden=false;$('quickQuoteDraft').hidden=false;$('quoteEditorTitle').textContent='快速報價';$('quoteAdvanced').open=false;
+  if(context.customer){$('qdCustomer').value=context.customer;$('qdCustomer').dispatchEvent(new Event('change'));}
+  if(context.product){const p=quickSession.context.product;$('quoteItems').replaceChildren();addItem({name:p.name,model:p.model,unit:p.unit});}
+  return;
+ }
+ openTab('cloud');$('panel-cloud').classList.add('quick-entry-host');$('quickBridgeCancel').hidden=false;
+ $('quickBridgeStatus').hidden=false;$('quickBridgeStatus').textContent='正在開啟表單…';
+ const request=quickSession;
+ function deliver(){if(quickSession===request)cloudPost('HONBIN_QUICK_ENTRY',{id:request.id,kind:request.kind,context:request.context});}
+ deliver();
+ const timeout=setTimeout(()=>{if(quickSession===request&&!request.ready)$('quickBridgeStatus').textContent='請先登入或等待既有雲端工作區就緒。';},1800);
+ request.retry=deliver;request.timer=timeout;
+}
+function finishQuick(){
+ if(!quickSession)return;
+ const {previous,kind,id,timer}=quickSession;clearTimeout(timer);if(kind==='quote')saveQuoteLocalDraft();
+ quickSession=null;document.documentElement.classList.remove('crm-quick-mode');$('quoteAdvanced').open=true;
+ if(kind!=='quote')cloudPost('HONBIN_QUICK_CANCEL',{id});
+ $('panel-cloud').classList.remove('quick-entry-host');$('panel-quotes').classList.remove('quick-quote');
+ $('quickBridgeCancel').hidden=true;$('quickBridgeStatus').hidden=true;$('quickQuoteBack').hidden=true;$('quickQuoteDraft').hidden=true;
+ $('quoteEditor').hidden=true;$('quotePreview').hidden=true;
+ openTab(previous.tab);
+ if(previous.customer)showCustomer360(previous.customer);
+ else if(previous.record)showRecord(previous.record.kind,previous.record.key,false);
+ requestAnimationFrame(()=>window.scrollTo(0,previous.scroll||0));
+}
+function openHomeView(tab){openTab('cloud');cloudPost('HONBIN_HOME_OPEN_VIEW',{tab});}
+$('quickBridgeCancel').onclick=finishQuick;
+$('quickQuoteBack').onclick=()=>{saveQuoteLocalDraft();finishQuick();};
+$('quickQuoteDraft').onclick=()=>{quoteEditorDirty=true;saveQuoteLocalDraft();};
+$('homeNavigate').onclick=()=>quickSession?finishQuick():openTab('home');
+$('homeSettings').onclick=()=>{if(quickSession)finishQuick();openTab('settings');};$('homeNotifications').onclick=()=>{if(quickSession)finishQuick();openHomeView('notifications');};
+for(const button of document.querySelectorAll('[data-quick-kind]'))button.onclick=()=>startQuick(button.dataset.quickKind);
+for(const button of document.querySelectorAll('[data-home-tab]'))button.onclick=()=>openTab(button.dataset.homeTab);
+for(const button of document.querySelectorAll('[data-home-view]'))button.onclick=()=>openHomeView(button.dataset.homeView);
+let searchOrigin=null,globalSearchMode='all',globalSearchTicket=0,globalSearchTimer=0,globalRows=[],searchRecordOpen=false;
+const resultLabels={customers:'客戶',products:'產品',notes:'記事',tasks:'任務',orders:'訂貨',quotes:'報價',suppliers:'供應商'};
+const localSearchKinds={customer:'customers',product:'products',note:'notes',quote:'quotes',supplier:'suppliers'};
+function useHomeSearch(){
+ searchOrigin={tab:currentTab,scroll:window.scrollY};
+ $('globalSearchInput').value=$('homeSearch').value;globalSearchMode='all';globalRows=[];
+ openTab('search');renderGlobalSearch(true);$('globalSearchInput').focus();
+}
+function renderGlobalSearch(request=false){
+ if(currentTab!=='search')return;
+ const query=$('globalSearchInput').value.trim(),root=$('globalSearchResults');root.replaceChildren();
+ const groups={};
+ if(query){
+  for(const item of quickSearchResults(quickSearchIndex(),quickToken(query),[],120)){
+   const kind=localSearchKinds[item.kind];
+   if(!kind||globalSearchMode!=='all'&&kind!==globalSearchMode)continue;
+   (groups[kind]??=[]).push({kind,title:item.title,local:item});
+  }
+  for(const item of globalRows)if(globalSearchMode==='all'||item.kind===globalSearchMode)(groups[item.kind]??=[]).push(item);
+ }
+ for(const [kind,group] of Object.entries(groups)){
+  const heading=document.createElement('h3');heading.textContent=resultLabels[kind]||kind;root.append(heading);
+  for(const item of group.slice(0,15)){
+   const button=document.createElement('button');button.type='button';button.textContent=item.title+'  ›';
+   button.onclick=()=>openGlobalResult(item);root.append(button);
+  }
+ }
+ if(!Object.keys(groups).length)root.textContent=query?'沒有符合的本機或已讀記錄。':'輸入名稱、品號或關鍵字。';
+ $('globalSearchStatus').textContent='本機與已讀共用資料，不含未載入的紀錄。';
+ if(request){
+  for(const b of document.querySelectorAll('[data-search-type]'))b.setAttribute('aria-pressed',String(b.dataset.searchType===globalSearchMode));
+  cloudPost('HONBIN_GLOBAL_CACHED_SEARCH',{ticket:++globalSearchTicket,query:query.slice(0,100),mode:globalSearchMode});
+ }
+}
+function openGlobalResult(item){
+ searchRecordOpen=true;$('globalRecordBack').hidden=false;
+ if(item.local){
+  const row=quickSearchIndex().byId.get(item.local.id);
+  if(!row){backToGlobalSearch();return;}
+  if(row.kind==='customer'){openTab('customers');showCustomer360(row.key);}else showRecord(row.kind,row.key);
+ }else{openTab('cloud');cloudPost('HONBIN_OPEN_GLOBAL_RECORD',{id:item.id,kind:item.kind,group:item.group});}
+}
+function backToGlobalSearch(){searchRecordOpen=false;$('globalRecordBack').hidden=true;openTab('search');renderGlobalSearch(true);}
+$('globalRecordBack').onclick=backToGlobalSearch;
+$('closeGlobalSearch').onclick=()=>{searchRecordOpen=false;$('globalRecordBack').hidden=true;openTab(searchOrigin?.tab||'home');requestAnimationFrame(()=>window.scrollTo(0,searchOrigin?.scroll||0));};
+$('globalSearchInput').oninput=()=>{globalRows=[];renderGlobalSearch();clearTimeout(globalSearchTimer);globalSearchTimer=setTimeout(()=>renderGlobalSearch(true),160);};
+$('clearGlobalSearch').onclick=()=>{$('globalSearchInput').value='';globalRows=[];renderGlobalSearch(true);};
+for(const b of document.querySelectorAll('[data-search-type]'))b.onclick=()=>{globalSearchMode=b.dataset.searchType;globalRows=[];renderGlobalSearch(true);};
+$('homeSearchOpen').onclick=useHomeSearch;
+$('homeSearch').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();useHomeSearch();}};
+$('homePinned').onclick=()=>{$('localQuickSearch').open=true;$('localQuickPinned').click();};
+$('homeRecent').onclick=()=>{$('localQuickSearch').open=true;$('localQuickRecent').click();};
+
 /* Single continuous iPhone scroll: expand the same-origin cloud frame to
    its real body height. One CRM scrollport owns all vertical touch gestures.
    Fixed cloud controls live in the host, never at the bottom of a tall iframe. */
 const backToTop=$('backToTop');
 const cloudFrame=$('cloudWorkspace');
 const queryQuoteDraftIdentity=()=>cloudFrame.contentWindow?.postMessage({type:'HONBIN_QUERY_QUOTE_DRAFT_IDENTITY'},location.origin);
-cloudFrame.addEventListener('load',queryQuoteDraftIdentity);
+cloudFrame.addEventListener('load',()=>{queryQuoteDraftIdentity();if(quickSession?.retry)quickSession.retry();if(currentTab==='home')requestHomeSummary();});
+window.addEventListener('message',event=>{
+ if(event.source!==cloudFrame.contentWindow||event.origin!==location.origin)return;
+ const data=event.data||{};
+ if(data.type==='HONBIN_HOME_SUMMARY'){homeSummary=data.summary||{};paintHomeSummary(homeSummary);return;}
+ if(data.type==='HONBIN_GLOBAL_CACHED_RESULTS'&&data.ticket===globalSearchTicket&&currentTab==='search'){
+  globalRows=(Array.isArray(data.rows)?data.rows:[]).slice(0,45).filter(x=>x&&typeof x.title==='string'&&['notes','tasks','orders'].includes(x.kind));
+  renderGlobalSearch();
+  if(Number.isFinite(data.at)&&data.at>0)$('globalSearchStatus').textContent+=' 最後讀取：'+new Date(data.at).toLocaleString('zh-TW');
+  return;
+ }
+ if(data.type==='HONBIN_GLOBAL_RETURN'&&searchRecordOpen){backToGlobalSearch();return;}
+ if(data.id!==quickSession?.id)return;
+ if(data.type==='HONBIN_QUICK_READY'){quickSession.ready=true;$('quickBridgeStatus').hidden=true;$('quickBridgeCancel').hidden=true;}
+ if(data.type==='HONBIN_QUICK_FINISHED')finishQuick();
+});
 window.addEventListener('message',event=>{
  if(event.source!==cloudFrame.contentWindow||event.origin!==location.origin||event.data?.type!=='HONBIN_QUOTE_DRAFT_IDENTITY'||event.data.version!==1)return;
  const incoming=typeof event.data.uid==='string'&&quoteUid.test(event.data.uid)?event.data.uid:'';
@@ -1023,7 +1168,7 @@ window.addEventListener('message',event=>{
  quoteDraftIdentity=incoming;renderQuoteDraftButtons();
 });
 queryQuoteDraftIdentity();
-let privateNoteHostMode=false,privateReadyWait=0,backupHostMode=false,backupReadyWait=0;
+let privateNoteHostMode=false,privateReadyWait=0,backupHostMode=false,backupReadyWait=0,privateBackupMode=false;
 window.addEventListener('message',event=>{
  if(event.source!==cloudFrame.contentWindow||event.origin!==location.origin||event.data?.version!==1)return;
  if(event.data.type==='HONBIN_OPEN_PHONE_SETTINGS'&&currentTab==='cloud'){openTab('settings');$('phoneNotificationSettings').scrollIntoView({block:'start'});}
@@ -1048,12 +1193,13 @@ function syncPrivateNoteHost(){
   backupReadyWait=setTimeout(()=>{if(currentTab==='cloud'&&backupHostMode)$('hostBackupCompatibility').hidden=false;},3500);
  }
  if(privateNoteHostMode)document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab==='notes');b.setAttribute('aria-selected',String(b.dataset.tab==='notes'))});
- cloudFrame.contentWindow?.postMessage({type:privateNoteHostMode?'HONBIN_OPEN_LOCAL_PRIVATE_NOTES':backupHostMode?'HONBIN_OPEN_BACKUP_WORKSPACE':'HONBIN_OPEN_SHARED_WORKSPACE'},location.origin);
+ cloudFrame.contentWindow?.postMessage({type:privateNoteHostMode?'HONBIN_OPEN_LOCAL_PRIVATE_NOTES':backupHostMode?(privateBackupMode?'HONBIN_OPEN_PRIVATE_BACKUP':'HONBIN_OPEN_BACKUP_WORKSPACE'):'HONBIN_OPEN_SHARED_WORKSPACE'},location.origin);
 }
 $('openPrivateNoteTab').onclick=()=>openTab('cloud',{localPrivate:true});
 $('hostReturnQuickNote').onclick=()=>openTab('notes');
 $('openCloudBackup').onclick=event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();openTab('cloud',{backupTools:true});};
 $('hostReturnBackup').onclick=()=>openTab('backup');
+$('openCloudPrivateBackup').onclick=()=>openTab('cloud',{backupTools:true,privateBackup:true});
 cloudFrame.addEventListener('load',syncPrivateNoteHost);
 let cloudResizeObserver=null,cloudResizeFrame=0;
 const observedCloudFocus=new WeakSet();
@@ -1143,6 +1289,21 @@ window.addEventListener('message',event=>{
  }));
 });
 cloudFrame.addEventListener('load',observeCloudSize);
+window.addEventListener('message',event=>{
+ if(event.origin!==location.origin||event.source!==cloudFrame.contentWindow||currentTab!=='cloud'||event.data?.type!=='HONBIN_REVEAL_ORDER_CONTROL'||event.data.id!=='saveArrival')return;
+ const control=cloudDocument()?.getElementById('ordersMount')?.shadowRoot?.getElementById('saveArrival');
+ if(!control||!control.getClientRects().length)return;
+ queueCloudSize();requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  resizeCloudFrame();
+  const bottom=cloudFrame.getBoundingClientRect().top+control.getBoundingClientRect().bottom;
+  const visibleBottom=(window.visualViewport?.height||innerHeight)+(window.visualViewport?.offsetTop||0);
+  if(bottom>visibleBottom-20)window.scrollBy({top:bottom-visibleBottom+24,behavior:'instant'});
+ }));
+});
+window.addEventListener('message',event=>{
+ if(event.origin!==location.origin||event.source!==cloudFrame.contentWindow||currentTab!=='cloud'||event.data?.type!=='HONBIN_RESTORE_LIST_SCROLL')return;
+ const top=event.data.top;if(Number.isFinite(top)&&top>=0&&top<=1000000){queueCloudSize();requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo({top,behavior:'instant'})));}
+});
 backToTop.onclick=()=>{
  const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  window.scrollTo({top:0,behavior:reduced?'instant':'smooth'});
@@ -1156,7 +1317,7 @@ window.addEventListener('pageshow',()=>{
 });
 
 
-fillCustomerNames();renderQuotes();openTab(location.hash==='#backup'?'backup':'cloud');
+fillCustomerNames();renderQuotes();openTab(location.hash==='#backup'?'backup':'home');
 // A push opens the existing CRM shell, NOT the legacy separate notes site.
 // The cloud iframe remains the only authorized Firestore reader.
 const pushRoute=new URLSearchParams(location.search);
@@ -1170,6 +1331,7 @@ if(['Tasks','Notes','Orders'].includes(pushMode)&&
  childUrl.searchParams.set('groupId',pushGroup);
  childUrl.searchParams.set(pushMode==='Notes'?'noteId':pushMode==='Orders'?'orderId':'taskId',pushItem);
  cloudFrame.dataset.src=childUrl.pathname+childUrl.search;
+ if(cloudFrame.getAttribute('src')!==cloudFrame.dataset.src)cloudFrame.src=cloudFrame.dataset.src;
  openTab('cloud');
  // Never leak push item parameters into a future copied CRM URL.
  history.replaceState(null,'',location.pathname+location.hash);
