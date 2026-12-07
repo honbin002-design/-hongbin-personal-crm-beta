@@ -103,6 +103,7 @@ function showRecord(kind,key,push=true){
  $('recordDetailTitle').textContent=name;
  $('recordDetailBody').innerHTML=body;
  $('recordDetailDelete').hidden=kind!=='note';
+ $('recordDetailCopyQuote').hidden=kind!=='quote';
  $('recordDetail').hidden=false;
  window.scrollTo({top:0,behavior:'instant'});updateFloatingBack();
 }
@@ -180,6 +181,15 @@ function addItem(x={}){const node=document.createElement('div');node.className='
 function collectItems(){return [...$('quoteItems').children].map(el=>({name:el.querySelector('.it-name').value.trim(),model:el.querySelector('.it-model').value.trim(),spec:el.querySelector('.it-spec').value.trim(),qty:Number(el.querySelector('.it-qty').value||1),price:el.querySelector('.it-price').value.trim(),unit:el.querySelector('.it-unit').value.trim(),moq:el.querySelector('.it-moq').value.trim()}))}
 function editQuote(id){const found=id==null?null:getQuotes().find(x=>String(x.id)===String(id));editQuoteId=found?.id??null;QUOTE_FIELDS.forEach(k=>$(k).value=found?.fields?.[k]??defaults[k]??'');if(!found){$('qdNo').value=nextQuoteNo();$('qdDate').value=localDate();$('qdCustomer').value='';}
  $('quoteItems').replaceChildren();(found?.items?.length?found.items:[{}]).forEach(addItem);$('quoteEditorTitle').textContent=found?'編輯正式報價':'新增正式報價';$('quoteEditor').hidden=false;$('quotePreview').hidden=true;$('quoteEditor').scrollIntoView({block:'start',behavior:'smooth'})}
+function copyViewedQuote(){
+ if(recordView?.kind!=='quote')return;
+ const source=getQuotes().find(q=>String(q.id)===recordView.key);
+ if(!source)return;
+ openTab('quotes');editQuote(null);
+ for(const field of QUOTE_FIELDS)if(!['qdNo','qdDate'].includes(field)&&Object.hasOwn(source.fields||{},field))$(field).value=source.fields[field]??'';
+ $('quoteItems').replaceChildren();(source.items?.length?source.items:[{}]).forEach(addItem);
+ $('quoteEditorTitle').textContent='複製為新報價草稿';toast('已複製品項與條件，編號及日期已更新，尚未儲存。');
+}
 function quoteData(){const fields={};QUOTE_FIELDS.forEach(k=>fields[k]=field(k));return {fields,items:collectItems()}}
 function validateQuote(x){if(!x.fields.qdCustomer){alert('請輸入報價客戶');return false}if(!x.fields.qdNo){alert('請輸入報價編號');return false}if(!x.items.some(i=>i.name)){alert('請至少輸入一個品項');return false}if(x.items.some(i=>!Number.isFinite(i.qty)||i.qty<=0||!Number.isFinite(Number(i.price||0))||Number(i.price||0)<0)){alert('數量需大於 0，單價不可為負數');return false}return true}
 function saveQuote(){const data=quoteData();if(!validateQuote(data))return;const list=getQuotes(),i=list.findIndex(x=>editQuoteId!=null&&String(x.id)===String(editQuoteId));const duplicate=list.some((x,j)=>j!==i&&norm(x.fields?.qdNo)===norm(data.fields.qdNo));if(duplicate&&(i<0||norm(list[i]?.fields?.qdNo)!==norm(data.fields.qdNo))){alert('報價編號已存在。為保護舊資料，請使用不同編號。');return}
@@ -705,10 +715,20 @@ function relatedCustomer(name){
  const customerPrices=(Array.isArray(getMaster().customerPrices)?getMaster().customerPrices:[]).filter(p=>norm(p.customerName)===key);
  return {quotes,projects,todos,customerPrices};
 }
+function customerTimeline({quotes=[],projects=[],todos=[]}){
+ const date=x=>String(x||'').slice(0,10).replaceAll('/','-');
+ const events=[
+  ...quotes.map(q=>({id:q.id,date:date(q.fields?.qdDate),label:'報價',title:q.fields?.qdNo||'未編號',target:'quote'})),
+  ...projects.map(p=>({id:p.id,date:date(p.followDate),label:'專案追蹤',title:p.name||'未命名專案',target:'project'})),
+  ...todos.map(t=>({id:t.id,date:date(t.date),label:t.done?'已完成待辦':'待辦',title:t.text||'未命名待辦',target:'todo'}))
+ ].filter(x=>x.id!=null&&/^\d{4}-\d{2}-\d{2}$/.test(x.date));
+ return events.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30);
+}
 function showCustomer360(name){
  const customer=customerByName(name);if(!customer)return;
  customer360Name=customer.name;
  const related=relatedCustomer(name);
+ const timeline=customerTimeline(related);
  const metrics=[['報價單',related.quotes.length],['專案',related.projects.length],['待辦',related.todos.length],['ERP 使用產品',related.customerPrices.length]];
  $('customer360Title').textContent=customer.name;
  const block=(title,items,render,empty,footer='')=>
@@ -739,7 +759,8 @@ function showCustomer360(name){
   '<div class="customer360-entry"><strong>'+esc(p.name||'未命名專案')+'</strong><div class="sub">階段：'+esc(p.stage||'—')+'　進度：'+esc(projectProgress(p).progress||p.progress||'—')+'</div><div class="sub">下次追蹤：'+esc(p.followDate||'未設定')+'</div><button type="button" class="secondary" data-customer-project="'+esc(p.id)+'">查看追蹤</button></div>','尚無專案');
  const todos=block('待辦行事曆',related.todos.slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))),t=>
   '<div class="customer360-entry"><strong>'+esc(t.text||'未命名待辦')+'</strong><div class="sub">'+esc(t.date||'未指定日期')+'　'+esc(t.time||'')+'　'+(t.done?'已完成':'待處理')+'</div><button type="button" class="secondary" data-customer-todo="'+esc(t.id)+'">查看待辦</button></div>','尚無客戶相關待辦');
- $('customer360Content').innerHTML='<div class="customer360-badges">'+metrics.map(x=>'<span class="pill">'+esc(x[0])+' '+x[1]+' 筆</span>').join('')+'</div>'+customerInfoHtml+customerPriceList+quotes+projects+todos;
+ const timelineHtml=block('往來時間軸（最近 30 筆有日期資料）',timeline,x=>'<div class="customer360-entry"><small>'+esc(x.date+'｜'+x.label)+'</small><button type="button" class="secondary" data-customer-'+x.target+'="'+esc(x.id)+'">'+esc(x.title)+'</button></div>','尚無有日期的往來資料');
+ $('customer360Content').innerHTML='<div class="customer360-badges">'+metrics.map(x=>'<span class="pill">'+esc(x[0])+' '+x[1]+' 筆</span>').join('')+'</div>'+customerInfoHtml+timelineHtml+customerPriceList+quotes+projects+todos;
  $('customerListCard').hidden=true;
  $('customer360').hidden=false;
  $('customer360').scrollIntoView({block:'start'});
@@ -814,6 +835,7 @@ $('newNote').onclick=()=>editNote(null);
 $('noteList').onclick=e=>{const b=e.target.closest('[data-note]');if(b)showRecord('note',b.dataset.note)};
 $('saveNote').onclick=saveNote;$('cancelNote').onclick=cancelNote;
 $('recordDetailDelete').onclick=deleteViewedNote;
+$('recordDetailCopyQuote').onclick=copyViewedQuote;
 $('downloadBackup').onclick=backup;$('restoreBackup').onclick=restore;
 $('erpImportFile').onchange=()=>{erpPending=null;$('erpApplyImport').disabled=true;$('erpBackupConfirmed').checked=false;$('erpImportStatus').textContent='已選擇匯入檔，請按預覽';};
 $('erpPreviewImport').onclick=previewErpData;$('erpApplyImport').onclick=applyErpData;
