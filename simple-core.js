@@ -1077,6 +1077,11 @@ function finishQuick(){
  requestAnimationFrame(()=>window.scrollTo(0,previous.scroll||0));
 }
 function openHomeView(tab){openTab('cloud');cloudPost('HONBIN_HOME_OPEN_VIEW',{tab});}
+$('settingsGoBackups').onclick=()=>openTab('backup');
+for(const btn of document.querySelectorAll('[data-cloud-setting]'))btn.onclick=()=>{
+ openTab('cloud');cloudPost('HONBIN_CLOUD_SETTINGS_SECTION',{section:btn.dataset.cloudSetting});
+};
+
 $('quickBridgeCancel').onclick=finishQuick;
 $('quickQuoteBack').onclick=()=>{saveQuoteLocalDraft();finishQuick();};
 $('quickQuoteDraft').onclick=()=>{quoteEditorDirty=true;saveQuoteLocalDraft();};
@@ -1176,6 +1181,7 @@ queryQuoteDraftIdentity();
 let privateNoteHostMode=false,privateReadyWait=0,backupHostMode=false,backupReadyWait=0,privateBackupMode=false;
 window.addEventListener('message',event=>{
  if(event.source!==cloudFrame.contentWindow||event.origin!==location.origin||event.data?.version!==1)return;
+ if(event.data.type==='HONBIN_OPEN_BACKUP_SHELL'&&currentTab==='cloud'){openTab('backup');return;}
  if(event.data.type==='HONBIN_OPEN_PHONE_SETTINGS'&&currentTab==='cloud'){openTab('settings');$('phoneNotificationSettings').scrollIntoView({block:'start'});}
  if(event.data.type==='HONBIN_LOCAL_PRIVATE_READY'&&privateNoteHostMode){
   clearTimeout(privateReadyWait);$('hostPrivateCompatibility').hidden=true;
