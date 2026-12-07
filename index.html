@@ -304,6 +304,7 @@
 .legacy-quote .q-table th:nth-child(1),.legacy-quote .q-table td:nth-child(1){width:18%}
 .legacy-quote .q-table th:nth-child(2),.legacy-quote .q-table td:nth-child(2){width:28%}
 .legacy-quote .q-table th:nth-child(n+3),.legacy-quote .q-table td:nth-child(n+3){width:18%!important}
+.personal-note-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0}.personal-note-tabs button,.backup-tool-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:9px;padding:6px 10px;margin:0;line-height:1.2;font-weight:650;text-align:center}.personal-note-tabs button{width:100%;min-width:0}.backup-tool-link{color:#174c83;background:#e7eff9;text-decoration:none}.backup-tool-link:focus-visible{outline:3px solid #205a9a}
 .legacy-quote .q-letterhead{aspect-ratio:975 / 265}
 .legacy-quote .q-letterhead-img{aspect-ratio:716 / 169;object-fit:fill!important}
 /* Shared compact CRM density */
@@ -452,7 +453,7 @@
 </div><div class="actions"><button id="saveProduct" type="button">儲存產品</button><button id="cancelProduct" type="button" class="secondary">取消</button></div>
 </div></section>
 <section class="panel" id="panel-notes" hidden>
-  <div class="card"><div class="actions" role="group" aria-label="本機筆記分頁"><button type="button" aria-pressed="true">隨手記</button><button type="button" id="openPrivateNoteTab" class="secondary">記事</button></div></div>
+  <div class="card"><div class="actions personal-note-tabs" role="group" aria-label="本機筆記分頁"><button type="button" aria-pressed="true">隨手記</button><button type="button" id="openPrivateNoteTab" class="secondary" aria-pressed="false">記事</button></div></div>
   <div class="card" id="noteListCard">
     <h2>隨手記</h2>
     <p class="muted">快速記下想法、電話重點或臨時事項。資料只存在這台 iPhone 的 CRM，並包含在 CRM 備份檔中。</p>
@@ -472,11 +473,12 @@
   </div>
 </section>
 <section class="panel" id="panel-cloud">
- <div class="card" id="hostPrivateNoteTabs" hidden><div class="actions" role="group" aria-label="本機筆記分頁"><button type="button" id="hostReturnQuickNote" class="secondary">隨手記</button><button type="button" aria-pressed="true">記事</button></div><p id="hostPrivateCompatibility" class="muted" role="status" hidden></p></div>
+ <div class="card" id="hostPrivateNoteTabs" hidden><div class="actions personal-note-tabs" role="group" aria-label="本機筆記分頁"><button type="button" id="hostReturnQuickNote" class="secondary" aria-pressed="false">隨手記</button><button type="button" aria-pressed="true">記事</button></div><p id="hostPrivateCompatibility" class="muted" role="status" hidden></p></div>
  <div class="card cloud-panel-title" id="hostCloudTitle"><h2>雲端記事與任務</h2><button id="pushHostButton" type="button" class="secondary" aria-label="檢查或啟用 iPhone 系統通知">檢查手機通知</button></div>
  <div id="calendarLoginGuide" class="card" hidden><span>先登入 Google 帳號，再繼續日曆連線。</span> <button type="button" id="calendarLoginReturn" class="secondary">登入後返回日曆設定</button></div>
  <p id="pushHostStatus" class="cloud-push-status" role="status" aria-live="polite"></p>
- <iframe id="cloudWorkspace" class="cloudWorkspace" title="鴻繽 CRM 雲端記事與任務" loading="eager" scrolling="no" src="/honbin-crm-auth-test/workspace-v2.html?embedded=1&v=20261207-opt-private1" data-src="/honbin-crm-auth-test/workspace-v2.html?embedded=1&v=20261207-opt-private1"></iframe>
+ <div class="card" id="hostBackupTools" hidden><button id="hostReturnBackup" type="button" class="secondary">← 返回備份專區</button><p id="hostBackupCompatibility" class="muted" hidden>進階備份尚未就緒。你可以回到備份專區稍後重試，資料不會被清除。</p></div>
+ <iframe id="cloudWorkspace" class="cloudWorkspace" title="鴻繽 CRM 雲端記事與任務" loading="eager" scrolling="no" src="/honbin-crm-auth-test/workspace-v2.html?embedded=1&v=20261208-refine" data-src="/honbin-crm-auth-test/workspace-v2.html?embedded=1&v=20261208-refine"></iframe>
 </section>
 <section class="panel" id="panel-settings" hidden>
 <div class="card settings-heading"><h2>設定</h2></div>
@@ -504,7 +506,7 @@
 </div>
 </section>
 <section class="panel" id="panel-backup" hidden>
-<div class="card"><h2>完整資料備份</h2><p>包含本人可讀取的雲端記事、任務、訂貨及本機資料。備份後請執行檔案驗證。</p><div class="actions"><button type="button" id="openCloudBackup">開啟一鍵完整備份與驗證</button></div></div><div class="card"><h2>本機儲存與備份</h2>
+<div class="card"><h2>完整資料備份</h2><p>包含本人可讀取的雲端記事、任務、訂貨及本機資料。備份後請執行檔案驗證。</p><div class="actions"><a id="openCloudBackup" class="backup-tool-link" href="/honbin-crm-auth-test/workspace-v2.html?v=20261208-refine#crm-backup-advanced">進階：移轉備份與檔案驗證</a></div></div><div class="card"><h2>本機儲存與備份</h2>
 <p>資料直接儲存在這台 iPhone 的瀏覽器。請定期備份到「檔案」或 iCloud Drive，避免更換手機或清除 Safari 資料時遺失。</p>
 <div id="storageStatus" class="muted"></div>
 <div class="actions"><button id="downloadBackup">下載 CRM 備份檔</button></div>
@@ -545,7 +547,7 @@
 <button type="button" id="backToTop" aria-label="回到頁面最上方" title="回到最上方" hidden><span aria-hidden="true">↑</span> 回頂端</button>
 <!-- 舊版 Service Worker 相容註記：r73-fixes.js 只作識別，不載入舊功能。 -->
 <script src="./quote-vector-pdf.js?v=20261130-price-unit-20261118-ttf-margin-20261112-quote-letterhead-v3" defer></script>
-<script src="./simple-core.js?v=20261208-opt-quick3-compat2-timeline1-private1-cloud-home4-20261204-cell-fix-20261130-price-unit-20261112-push-content-20261112-letterhead-v3-20261028-calendar-backup" defer></script>
+<script src="./simple-core.js?v=20261208-refine1-opt-quick3-compat2-timeline1-private1-cloud-home4-20261204-cell-fix-20261130-price-unit-20261112-push-content-20261112-letterhead-v3-20261028-calendar-backup" defer></script>
 <script type="module" src="./owner-prices.mjs?v=20261022"></script>
 <script type="module" src="./calendar-ics-ui.mjs?v=20261027a"></script>
 <script type="module" src="./calendar-google-sync-ui.mjs?v=20261029-pause-preference"></script>
@@ -561,7 +563,7 @@
  new MutationObserver(compactPushStatus).observe(pushStatus,{childList:true,characterData:true,subtree:true});
  compactPushStatus();
 </script>
-<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-opt6').catch(()=>{}))}</script>
-<script>document.getElementById('openCloudBackup').addEventListener('click',()=>{document.querySelector('[data-tab="cloud"]').click();const f=document.getElementById('cloudWorkspace');try{const d=f.contentDocument,b=d.getElementById('fullCRMBackup');if(b){b.scrollIntoView({block:'center'});b.focus();}else alert('請登入雲端工作區後使用一鍵移轉備份。')}catch(e){alert('請在雲端工作區使用一鍵移轉備份。')}});</script></body></html>
+<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-refine1').catch(()=>{}))}</script>
+</body></html>
 
 

@@ -143,7 +143,7 @@ function goBackView(){
  updateFloatingBack();
 }
 
-function openTab(tab,{localPrivate=false}={}){privateNoteHostMode=tab==='cloud'&&localPrivate;recordView=null;recordTrail=[];editorFromRecord=null;customerDetailEditing=false;creatingNote=false;$('noteEditor').hidden=true;$('recordDetail').hidden=true;$('floatingGoBack').hidden=true;document.querySelectorAll('.panel').forEach(p=>p.classList.remove('is-editing'));if(!['quotes','customers','calendar','projects','suppliers','products','notes','cloud','backup','settings'].includes(tab))tab='quotes';currentTab=tab;document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-selected',String(b.dataset.tab===tab))});document.querySelectorAll('.panel').forEach(p=>p.hidden=p.id!=='panel-'+tab);if(tab==='quotes')renderQuotes();if(tab==='customers'){ $('customerListCard').hidden=false; $('customer360').hidden=true; customer360Name=null; renderCustomers() }if(tab==='calendar')renderCalendar();if(tab==='projects')renderProjects();if(tab==='suppliers')renderSuppliers();if(tab==='products')renderProducts();if(tab==='notes')renderNotes();if(tab==='cloud'){const frame=$('cloudWorkspace');if(!frame.getAttribute('src'))frame.src=frame.dataset.src;else queueCloudSize();syncPrivateNoteHost();}if(tab==='backup')renderStorage();if(tab==='settings')$('calendarExportSelectedDate').textContent='目前選定日期：'+selectedDate+'（可在待辦日曆切換）';window.scrollTo({top:0,behavior:'instant'});updateFloatingBack();updateBackToTop()}
+function openTab(tab,{localPrivate=false,backupTools=false}={}){privateNoteHostMode=tab==='cloud'&&localPrivate;backupHostMode=tab==='cloud'&&backupTools;recordView=null;recordTrail=[];editorFromRecord=null;customerDetailEditing=false;creatingNote=false;$('noteEditor').hidden=true;$('recordDetail').hidden=true;$('floatingGoBack').hidden=true;document.querySelectorAll('.panel').forEach(p=>p.classList.remove('is-editing'));if(!['quotes','customers','calendar','projects','suppliers','products','notes','cloud','backup','settings'].includes(tab))tab='quotes';currentTab=tab;document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-selected',String(b.dataset.tab===tab))});document.querySelectorAll('.panel').forEach(p=>p.hidden=p.id!=='panel-'+tab);if(tab==='quotes')renderQuotes();if(tab==='customers'){ $('customerListCard').hidden=false; $('customer360').hidden=true; customer360Name=null; renderCustomers() }if(tab==='calendar')renderCalendar();if(tab==='projects')renderProjects();if(tab==='suppliers')renderSuppliers();if(tab==='products')renderProducts();if(tab==='notes')renderNotes();if(tab==='cloud'){const frame=$('cloudWorkspace');if(!frame.getAttribute('src'))frame.src=frame.dataset.src;else queueCloudSize();syncPrivateNoteHost();}if(tab==='backup')renderStorage();if(tab==='settings')$('calendarExportSelectedDate').textContent='目前選定日期：'+selectedDate+'（可在待辦日曆切換）';window.scrollTo({top:0,behavior:'instant'});updateFloatingBack();updateBackToTop()}
 function customerEntries(){const m=getMaster().customers,c=getCRM().customers,map=new Map();m.forEach(x=>{const key=norm(x.name);if(key)map.set(key,{...x,legacyId:c.find(v=>norm(v.name)===key)?.id})});c.forEach(x=>{const key=norm(x.name);if(key&&!map.has(key))map.set(key,{name:x.name,legacyId:x.id})});return [...map.values()].sort((a,b)=>String(a.name).localeCompare(String(b.name),'zh-Hant'))}
 function datalist(id,values){const n=$(id);if(!n)return;n.replaceChildren(...[...new Set(values.filter(Boolean).map(x=>String(x).trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-Hant')).map(s=>{const o=document.createElement('option');o.value=s;return o}))}
 function fillCustomerNames(){
@@ -925,26 +925,37 @@ document.addEventListener('keydown',e=>{
    Fixed cloud controls live in the host, never at the bottom of a tall iframe. */
 const backToTop=$('backToTop');
 const cloudFrame=$('cloudWorkspace');
-let privateNoteHostMode=false,privateReadyWait=0;
+let privateNoteHostMode=false,privateReadyWait=0,backupHostMode=false,backupReadyWait=0;
 window.addEventListener('message',event=>{
- if(event.source!==cloudFrame.contentWindow||event.origin!==location.origin||event.data?.type!=='HONBIN_LOCAL_PRIVATE_READY'||event.data?.version!==1)return;
- clearTimeout(privateReadyWait);
- $('hostPrivateCompatibility').hidden=true;
+ if(event.source!==cloudFrame.contentWindow||event.origin!==location.origin||event.data?.version!==1)return;
+ if(event.data.type==='HONBIN_LOCAL_PRIVATE_READY'&&privateNoteHostMode){
+  clearTimeout(privateReadyWait);$('hostPrivateCompatibility').hidden=true;
+ }
+ if(event.data.type==='HONBIN_BACKUP_READY'&&backupHostMode){
+  clearTimeout(backupReadyWait);$('hostBackupCompatibility').hidden=true;
+ }
 });
 function syncPrivateNoteHost(){
- clearTimeout(privateReadyWait);
+ clearTimeout(privateReadyWait);clearTimeout(backupReadyWait);
  if(currentTab!=='cloud')return;
  const compatible=$('hostPrivateCompatibility');compatible.hidden=true;
  if(privateNoteHostMode)privateReadyWait=setTimeout(()=>{
   if(currentTab==='cloud'&&privateNoteHostMode){compatible.hidden=false;compatible.textContent='記事版面尚未就緒。請使用上方重新整理回到最新版；資料不會被清除。';}
  },3500);
  $('hostPrivateNoteTabs').hidden=!privateNoteHostMode;
- $('hostCloudTitle').hidden=privateNoteHostMode;
+ $('hostBackupTools').hidden=!backupHostMode;$('hostBackupCompatibility').hidden=true;
+ $('hostCloudTitle').hidden=privateNoteHostMode||backupHostMode;
+ if(backupHostMode){
+  for(const b of document.querySelectorAll('[data-tab]')){b.classList.toggle('active',b.dataset.tab==='backup');b.setAttribute('aria-selected',String(b.dataset.tab==='backup'));}
+  backupReadyWait=setTimeout(()=>{if(currentTab==='cloud'&&backupHostMode)$('hostBackupCompatibility').hidden=false;},3500);
+ }
  if(privateNoteHostMode)document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab==='notes');b.setAttribute('aria-selected',String(b.dataset.tab==='notes'))});
- cloudFrame.contentWindow?.postMessage({type:privateNoteHostMode?'HONBIN_OPEN_LOCAL_PRIVATE_NOTES':'HONBIN_OPEN_SHARED_WORKSPACE'},location.origin);
+ cloudFrame.contentWindow?.postMessage({type:privateNoteHostMode?'HONBIN_OPEN_LOCAL_PRIVATE_NOTES':backupHostMode?'HONBIN_OPEN_BACKUP_WORKSPACE':'HONBIN_OPEN_SHARED_WORKSPACE'},location.origin);
 }
 $('openPrivateNoteTab').onclick=()=>openTab('cloud',{localPrivate:true});
 $('hostReturnQuickNote').onclick=()=>openTab('notes');
+$('openCloudBackup').onclick=event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();openTab('cloud',{backupTools:true});};
+$('hostReturnBackup').onclick=()=>openTab('backup');
 cloudFrame.addEventListener('load',syncPrivateNoteHost);
 const refreshCloudOuter=$('refreshCloudOuter');
 let cloudResizeObserver=null,cloudResizeFrame=0;
@@ -999,9 +1010,9 @@ function observeCloudSize(){
 }
 function updateBackToTop(){
  const offset=window.scrollY||document.documentElement.scrollTop||0;
- const typing=!!cloudDocument()?.activeElement?.matches('#richNoteEditor .rn-input');
+ const typing=!!cloudDocument()?.activeElement?.matches('#richNoteEditor .rn-input,#localPrivateNotesPanel input,#localPrivateNotesPanel textarea,#ordersMount');
  backToTop.hidden=offset<180||typing;
- refreshCloudOuter.hidden=currentTab!=='cloud'||$('panel-cloud').hidden||typing;
+ refreshCloudOuter.hidden=currentTab!=='cloud'||$('panel-cloud').hidden||typing||backupHostMode||privateNoteHostMode;
 }
 // The cloud iframe has no independent scrollbar on iPhone. An edit click in
 // that frame must move the parent CRM window to the real note input instead.
@@ -1056,7 +1067,7 @@ window.addEventListener('pageshow',()=>{
 });
 
 
-fillCustomerNames();renderQuotes();openTab('cloud');
+fillCustomerNames();renderQuotes();openTab(location.hash==='#backup'?'backup':'cloud');
 // A push opens the existing CRM shell, NOT the legacy separate notes site.
 // The cloud iframe remains the only authorized Firestore reader.
 const pushRoute=new URLSearchParams(location.search);
