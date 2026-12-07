@@ -143,7 +143,7 @@ function goBackView(){
  updateFloatingBack();
 }
 
-function openTab(tab,{localPrivate=false,backupTools=false}={}){privateNoteHostMode=tab==='cloud'&&localPrivate;backupHostMode=tab==='cloud'&&backupTools;recordView=null;recordTrail=[];editorFromRecord=null;customerDetailEditing=false;creatingNote=false;$('noteEditor').hidden=true;$('recordDetail').hidden=true;$('floatingGoBack').hidden=true;document.querySelectorAll('.panel').forEach(p=>p.classList.remove('is-editing'));if(!['quotes','customers','calendar','projects','suppliers','products','notes','cloud','backup','settings'].includes(tab))tab='quotes';currentTab=tab;document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-selected',String(b.dataset.tab===tab))});document.querySelectorAll('.panel').forEach(p=>p.hidden=p.id!=='panel-'+tab);if(tab==='quotes')renderQuotes();if(tab==='customers'){ $('customerListCard').hidden=false; $('customer360').hidden=true; customer360Name=null; renderCustomers() }if(tab==='calendar')renderCalendar();if(tab==='projects')renderProjects();if(tab==='suppliers')renderSuppliers();if(tab==='products')renderProducts();if(tab==='notes')renderNotes();if(tab==='cloud'){const frame=$('cloudWorkspace');if(!frame.getAttribute('src'))frame.src=frame.dataset.src;else queueCloudSize();syncPrivateNoteHost();}if(tab==='backup')renderStorage();if(tab==='settings')$('calendarExportSelectedDate').textContent='目前選定日期：'+selectedDate+'（可在待辦日曆切換）';window.scrollTo({top:0,behavior:'instant'});updateFloatingBack();updateBackToTop()}
+function openTab(tab,{localPrivate=false,backupTools=false}={}){if(currentTab==='quotes'&&tab!=='quotes')saveQuoteLocalDraft();privateNoteHostMode=tab==='cloud'&&localPrivate;backupHostMode=tab==='cloud'&&backupTools;recordView=null;recordTrail=[];editorFromRecord=null;customerDetailEditing=false;creatingNote=false;$('noteEditor').hidden=true;$('recordDetail').hidden=true;$('floatingGoBack').hidden=true;document.querySelectorAll('.panel').forEach(p=>p.classList.remove('is-editing'));if(!['quotes','customers','calendar','projects','suppliers','products','notes','cloud','backup','settings'].includes(tab))tab='quotes';currentTab=tab;document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-selected',String(b.dataset.tab===tab))});document.querySelectorAll('.panel').forEach(p=>p.hidden=p.id!=='panel-'+tab);if(tab==='quotes')renderQuotes();if(tab==='customers'){ $('customerListCard').hidden=false; $('customer360').hidden=true; customer360Name=null; renderCustomers() }if(tab==='calendar')renderCalendar();if(tab==='projects')renderProjects();if(tab==='suppliers')renderSuppliers();if(tab==='products')renderProducts();if(tab==='notes')renderNotes();if(tab==='cloud'){const frame=$('cloudWorkspace');if(!frame.getAttribute('src'))frame.src=frame.dataset.src;else queueCloudSize();syncPrivateNoteHost();}if(tab==='backup')renderStorage();if(tab==='settings')$('calendarExportSelectedDate').textContent='目前選定日期：'+selectedDate+'（可在待辦日曆切換）';window.scrollTo({top:0,behavior:'instant'});updateFloatingBack();updateBackToTop()}
 function customerEntries(){const m=getMaster().customers,c=getCRM().customers,map=new Map();m.forEach(x=>{const key=norm(x.name);if(key)map.set(key,{...x,legacyId:c.find(v=>norm(v.name)===key)?.id})});c.forEach(x=>{const key=norm(x.name);if(key&&!map.has(key))map.set(key,{name:x.name,legacyId:x.id})});return [...map.values()].sort((a,b)=>String(a.name).localeCompare(String(b.name),'zh-Hant'))}
 function datalist(id,values){const n=$(id);if(!n)return;n.replaceChildren(...[...new Set(values.filter(Boolean).map(x=>String(x).trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-Hant')).map(s=>{const o=document.createElement('option');o.value=s;return o}))}
 function fillCustomerNames(){
@@ -170,16 +170,56 @@ function saveCustomer(){const name=field('cuName'),m=getMaster(),crm=getCRM();if
  if(!store(KEYS.master,m))return;
  if(!store(KEYS.crm,crm)){try{if(previousM===null)localStorage.removeItem(KEYS.master);else localStorage.setItem(KEYS.master,previousM)}catch{}return}
  const wasViewingDetail=!$('customer360').hidden;editCustomerName=null;editCustomerCrmId=null;$('customerEditor').hidden=true;renderCustomers();if(wasViewingDetail||customerDetailEditing){ customerDetailEditing=false;$('panel-customers').classList.remove('is-editing');showCustomer360(name);updateFloatingBack() }toast('客戶資料已儲存')}
+// Local unsent drafts are distinct from formal R73 records and isolated by the
+// actor verified on the CRM iframe. Unverified devices can still use the old
+// quote workflow; they do not gain access to a retained draft.
+let quoteDraftIdentity='',quoteEditorIdentity='',quoteEditorDirty=false,quoteDraftInUse=false,quoteEditBaseline=null;
+const quoteUid=/^[A-Za-z0-9_-]{1,150}$/;
+const quoteDraftKey=()=>quoteDraftIdentity?'honbin-quote-draft-v1:'+quoteDraftIdentity:null;
+function quoteDraft(){
+ const key=quoteDraftKey(),value=key&&read(key,null);
+ return value&&value.uid===quoteDraftIdentity&&value.data?.fields&&Array.isArray(value.data?.items)?value:null;
+}
+function renderQuoteDraftButtons(){
+ const has=!!quoteDraft();$('resumeQuoteLocalDraft').hidden=!has;$('discardQuoteLocalDraft').hidden=!has;
+}
+function saveQuoteLocalDraft(){
+ if(!quoteEditorDirty||$('quoteEditor').hidden||currentTab!=='quotes')return;
+ const key=quoteDraftKey(),status=$('quoteLocalDraftStatus');
+ if(!key||quoteEditorIdentity!==quoteDraftIdentity){status.textContent='帳號未核對，草稿暫留這個畫面；正式報價仍可照原方式儲存。';return;}
+ if(!quoteDraftInUse&&quoteDraft()){status.textContent='已有另一份本機草稿，這次未覆蓋。請先恢復或捨棄舊草稿。';return;}
+ const value={uid:quoteDraftIdentity,sourceId:editQuoteId,baseline:quoteEditBaseline,data:quoteData()};
+ try{
+  const raw=JSON.stringify(value);
+  if(raw.length>150000)throw Error('DRAFT_LIMIT');
+  localStorage.setItem(key,raw);quoteDraftInUse=true;status.textContent='未儲存的報價已留在本機，不是正式報價。';
+ }catch{status.textContent='草稿未能存入本機，請先保留畫面。';}
+ renderQuoteDraftButtons();
+}
+function resumeQuoteLocalDraft(){
+ const saved=quoteDraft();if(!saved)return;
+ const source=saved.sourceId===null?null:getQuotes().find(q=>String(q.id)===String(saved.sourceId));
+ if(saved.sourceId!==null&&(!source||JSON.stringify(source)!==saved.baseline)){toast('原報價已變動。保留草稿，不會覆蓋新版本。');return;}
+ editQuote(saved.sourceId);
+ for(const field of QUOTE_FIELDS)if(typeof saved.data.fields[field]==='string')$(field).value=saved.data.fields[field];
+ $('quoteItems').replaceChildren();(saved.data.items.length?saved.data.items:[{}]).slice(0,300).forEach(addItem);
+ quoteEditorDirty=true;quoteDraftInUse=true;
+ $('quoteLocalDraftStatus').textContent='已恢復本機草稿；正式報價未變更。';
+}
+function discardQuoteLocalDraft(){
+ const key=quoteDraftKey();if(!key)return false;
+ try{localStorage.removeItem(key);renderQuoteDraftButtons();return true}catch{return false;}
+}
 // ── Formal quotations (compatible with R73 snapshots) ──
 function nextQuoteNo(){const prefix='Q'+localDate().replaceAll('-','')+'-';const used=new Set(getQuotes().map(x=>norm(x.fields?.qdNo)));for(let i=1;i<=9999;i++){const v=prefix+String(i).padStart(3,'0');if(!used.has(norm(v)))return v}return prefix+String(uniqueId())}
-function renderQuotes(){const q=norm(field('quoteSearch'));const rows=getQuotes().filter(x=>!q||norm([x.fields?.qdNo,x.fields?.qdCustomer,x.fields?.qdDate].join(' ')).includes(q)).slice().reverse();const counts=new Map();getQuotes().forEach(x=>{const n=norm(x.fields?.qdNo);if(n)counts.set(n,(counts.get(n)||0)+1)});
+function renderQuotes(){renderQuoteDraftButtons();const q=norm(field('quoteSearch'));const rows=getQuotes().filter(x=>!q||norm([x.fields?.qdNo,x.fields?.qdCustomer,x.fields?.qdDate].join(' ')).includes(q)).slice().reverse();const counts=new Map();getQuotes().forEach(x=>{const n=norm(x.fields?.qdNo);if(n)counts.set(n,(counts.get(n)||0)+1)});
  $('quoteList').innerHTML=rows.length?rows.map(x=>{const f=x.fields||{};return '<div class="listItem"><div class="listTitle">'+esc(f.qdNo||'無編號')+'</div><div class="sub">'+esc(f.qdCustomer||'未指定客戶')+'　｜　'+esc(f.qdDate||'未設定日期')+'</div>'+(counts.get(norm(f.qdNo))>1?'<div class="warn">舊資料報價編號重複，保留原始紀錄 ID：'+esc(x.id)+'</div>':'')+'<div class="actions"><button type="button" data-quote="'+esc(x.id)+'" class="secondary">查看資料</button></div></div>'}).join(''):htmlListEmpty('尚無符合的正式報價');}
 function quotePriceLabel(item){
  return window.honbinQuotePriceLabel?.(item)??String(item.price??'');
 }
-function addItem(x={}){const node=document.createElement('div');node.className='items';node.innerHTML='<div class="grid"><div><label>品名</label><input class="it-name"></div><div><label>型號</label><input class="it-model"></div><div><label>規格</label><input class="it-spec"></div><div><label>數量</label><input class="it-qty" type="number" min="0.01" step="any" value="1"></div><div><label>單價（未稅）</label><input class="it-price" type="number" min="0" step="any"></div><div><label>計價單位</label><input class="it-unit" placeholder="例：捲、公斤（可從規格帶入）"></div><div><label>最低訂購量 MOQ</label><input class="it-moq"></div></div><div class="actions"><button type="button" class="weak removeItem">移除此品項</button></div>';const v={name:x.name||'',model:x.model||'',spec:x.spec||'',qty:x.qty??1,price:x.price??'',unit:x.unit??'',moq:x.moq||''};Object.entries(v).forEach(([key,val])=>node.querySelector('.it-'+key).value=val);node.querySelector('.removeItem').onclick=()=>{if($('quoteItems').children.length<=1){alert('至少保留一個品項');return}node.remove()};$('quoteItems').appendChild(node)}
+function addItem(x={}){const node=document.createElement('div');node.className='items';node.innerHTML='<div class="grid"><div><label>品名</label><input class="it-name"></div><div><label>型號</label><input class="it-model"></div><div><label>規格</label><input class="it-spec"></div><div><label>數量</label><input class="it-qty" type="number" min="0.01" step="any" value="1"></div><div><label>單價（未稅）</label><input class="it-price" type="number" min="0" step="any"></div><div><label>計價單位</label><input class="it-unit" placeholder="例：捲、公斤（可從規格帶入）"></div><div><label>最低訂購量 MOQ</label><input class="it-moq"></div></div><div class="actions"><button type="button" class="weak removeItem">移除此品項</button></div>';const v={name:x.name||'',model:x.model||'',spec:x.spec||'',qty:x.qty??1,price:x.price??'',unit:x.unit??'',moq:x.moq||''};Object.entries(v).forEach(([key,val])=>node.querySelector('.it-'+key).value=val);node.querySelector('.removeItem').onclick=()=>{if($('quoteItems').children.length<=1){alert('至少保留一個品項');return}node.remove();quoteEditorDirty=true;saveQuoteLocalDraft()};$('quoteItems').appendChild(node)}
 function collectItems(){return [...$('quoteItems').children].map(el=>({name:el.querySelector('.it-name').value.trim(),model:el.querySelector('.it-model').value.trim(),spec:el.querySelector('.it-spec').value.trim(),qty:Number(el.querySelector('.it-qty').value||1),price:el.querySelector('.it-price').value.trim(),unit:el.querySelector('.it-unit').value.trim(),moq:el.querySelector('.it-moq').value.trim()}))}
-function editQuote(id){const found=id==null?null:getQuotes().find(x=>String(x.id)===String(id));editQuoteId=found?.id??null;QUOTE_FIELDS.forEach(k=>$(k).value=found?.fields?.[k]??defaults[k]??'');if(!found){$('qdNo').value=nextQuoteNo();$('qdDate').value=localDate();$('qdCustomer').value='';}
+function editQuote(id){quoteEditorDirty=false;quoteDraftInUse=false;quoteEditorIdentity=quoteDraftIdentity;$('quoteLocalDraftStatus').textContent='';const found=id==null?null:getQuotes().find(x=>String(x.id)===String(id));editQuoteId=found?.id??null;quoteEditBaseline=found?JSON.stringify(found):null;QUOTE_FIELDS.forEach(k=>$(k).value=found?.fields?.[k]??defaults[k]??'');if(!found){$('qdNo').value=nextQuoteNo();$('qdDate').value=localDate();$('qdCustomer').value='';}
  $('quoteItems').replaceChildren();(found?.items?.length?found.items:[{}]).forEach(addItem);$('quoteEditorTitle').textContent=found?'編輯正式報價':'新增正式報價';$('quoteEditor').hidden=false;$('quotePreview').hidden=true;$('quoteEditor').scrollIntoView({block:'start',behavior:'smooth'})}
 function copyViewedQuote(){
  if(recordView?.kind!=='quote')return;
@@ -188,12 +228,12 @@ function copyViewedQuote(){
  openTab('quotes');editQuote(null);
  for(const field of QUOTE_FIELDS)if(!['qdNo','qdDate'].includes(field)&&Object.hasOwn(source.fields||{},field))$(field).value=source.fields[field]??'';
  $('quoteItems').replaceChildren();(source.items?.length?source.items:[{}]).forEach(addItem);
- $('quoteEditorTitle').textContent='複製為新報價草稿';toast('已複製品項與條件，編號及日期已更新，尚未儲存。');
+ $('quoteEditorTitle').textContent='複製為新報價草稿';quoteEditorDirty=true;saveQuoteLocalDraft();toast('已複製品項與條件，編號及日期已更新，尚未儲存。');
 }
 function quoteData(){const fields={};QUOTE_FIELDS.forEach(k=>fields[k]=field(k));return {fields,items:collectItems()}}
 function validateQuote(x){if(!x.fields.qdCustomer){alert('請輸入報價客戶');return false}if(!x.fields.qdNo){alert('請輸入報價編號');return false}if(!x.items.some(i=>i.name)){alert('請至少輸入一個品項');return false}if(x.items.some(i=>!Number.isFinite(i.qty)||i.qty<=0||!Number.isFinite(Number(i.price||0))||Number(i.price||0)<0)){alert('數量需大於 0，單價不可為負數');return false}return true}
 function saveQuote(){const data=quoteData();if(!validateQuote(data))return;const list=getQuotes(),i=list.findIndex(x=>editQuoteId!=null&&String(x.id)===String(editQuoteId));const duplicate=list.some((x,j)=>j!==i&&norm(x.fields?.qdNo)===norm(data.fields.qdNo));if(duplicate&&(i<0||norm(list[i]?.fields?.qdNo)!==norm(data.fields.qdNo))){alert('報價編號已存在。為保護舊資料，請使用不同編號。');return}
- const existing=i>=0?list[i]:null;const next={...(existing||{}),id:existing?.id??uniqueId(),fields:data.fields,items:data.items};if(i>=0)list[i]=next;else list.unshift(next);if(!store(KEYS.quotes,list))return;editQuoteId=next.id;renderQuotes();toast('正式報價已儲存');if(editorFromRecord?.kind==='quote')finishRecordEdit(next.id)}
+ const existing=i>=0?list[i]:null;if(editQuoteId!=null&&(!existing||JSON.stringify(existing)!==quoteEditBaseline)){toast('正式報價已變動，未覆蓋；請重新開啟。');return;}const next={...(existing||{}),id:existing?.id??uniqueId(),fields:data.fields,items:data.items};if(i>=0)list[i]=next;else list.unshift(next);if(!store(KEYS.quotes,list))return;editQuoteId=next.id;quoteEditBaseline=JSON.stringify(next);if(quoteDraftInUse&&quoteEditorDirty&&quoteEditorIdentity===quoteDraftIdentity)discardQuoteLocalDraft();quoteEditorDirty=false;$('quoteLocalDraftStatus').textContent='';renderQuotes();toast('正式報價已儲存');if(editorFromRecord?.kind==='quote')finishRecordEdit(next.id)}
 /* R73 confirmed paper markup; originally in rollback branch (five columns, unchanged business wording). */
 const LEGACY_QUOTE_PAPER="<div class=\"quote-paper\" >\n      <div class=\"q-letterhead\"><img class=\"q-letterhead-img\" src=\"quote-letterhead-20261112-v3.png\" alt=\"鴻繽科技原始公司報價抬頭\"></div>\n      <div class=\"q-title\">報價單</div>\n      <div class=\"q-party\">\n        <div><div class=\"q-party-row\"><span class=\"q-party-label\">Messers.</span><b id=\"qpCustomer\"></b></div><div class=\"q-party-row\"><span></span><span>TEL： <span id=\"qpTel\"></span></span></div><div class=\"q-party-row\"><span></span><span>FAX： <span id=\"qpFax\"></span></span></div></div>\n        <div><div>NO： <span id=\"qpNo\"></span></div><div>DATE： <span id=\"qpDate\"></span></div><div>聯絡人： <span id=\"qpContact\"></span></div></div>\n      </div>\n      <table class=\"q-table\"><thead><tr><th>品名</th><th>品號</th><th>規格</th><th>單價 (NT)</th><th>MOQ</th></tr></thead><tbody id=\"qpItems\"></tbody></table>\n      <div class=\"q-terms\">交貨日期：<span id=\"qpDelivery\"></span><br>付款條件：<span id=\"qpPayment\"></span><br>交貨地點：<span id=\"qpPlace\"></span><br>有效期限：<span id=\"qpValid\"></span><br>單筆交易未滿伍仟元整需自行負擔運費<br>報價單價格不含 5% 營業稅</div>\n      <div class=\"q-notes\">備　註：<br><span id=\"qpNotes\"></span></div>\n      <div class=\"q-sales\">業務代表：　<span id=\"qpSales\"></span> <span id=\"qpSalesTel\"></span></div>\n    </div>";
 function quoteSheets(data){
@@ -874,7 +914,12 @@ $('floatingGoBack').onclick=goBackView;
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>openTab(b.dataset.tab)));
 $('quoteSearch').addEventListener('input',renderQuotes);$('newQuote').onclick=()=>editQuote(null);$('quoteList').onclick=e=>{const b=e.target.closest('[data-quote]');if(b)showRecord('quote',b.dataset.quote)};
 $('qdCustomer').addEventListener('change',()=>{const c=customerByName(field('qdCustomer'));if(c){if(!field('qdContact'))$('qdContact').value=c.contact||'';if(!field('qdTel'))$('qdTel').value=c.tel||'';if(!field('qdFax'))$('qdFax').value=c.fax||''}});
-$('addQuoteItem').onclick=()=>addItem();$('saveQuote').onclick=saveQuote;$('previewQuote').onclick=previewQuote;$('printQuote').onclick=printQuote;$('exportPdf').onclick=pdfQuote;$('hideQuotePreview').onclick=()=>$('quotePreview').hidden=true;$('cancelQuote').onclick=()=>{if(editorFromRecord?.kind==='quote')finishRecordEdit();else $('quoteEditor').hidden=true};
+$('addQuoteItem').onclick=()=>{addItem();quoteEditorDirty=true;saveQuoteLocalDraft()};
+$('resumeQuoteLocalDraft').onclick=resumeQuoteLocalDraft;
+$('discardQuoteLocalDraft').onclick=()=>{if(confirm('捨棄本機報價草稿？正式報價不受影響。')){discardQuoteLocalDraft();quoteEditorDirty=false;}};
+$('quoteEditor').addEventListener('input',()=>{quoteEditorDirty=true;saveQuoteLocalDraft()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveQuoteLocalDraft()});
+window.addEventListener('pagehide',saveQuoteLocalDraft);$('saveQuote').onclick=saveQuote;$('previewQuote').onclick=previewQuote;$('printQuote').onclick=printQuote;$('exportPdf').onclick=pdfQuote;$('hideQuotePreview').onclick=()=>$('quotePreview').hidden=true;$('cancelQuote').onclick=()=>{saveQuoteLocalDraft();if(editorFromRecord?.kind==='quote')finishRecordEdit();else $('quoteEditor').hidden=true};
 $('customerSearch').addEventListener('input',renderCustomers);$('newCustomer').onclick=()=>editCustomer(null);$('customerList').onclick=e=>{const b=e.target.closest('[data-customer]');if(b){recordTrail=[listContext()];showCustomer360(b.dataset.customer);updateFloatingBack()}};$('closeCustomer360').onclick=()=>{$('customer360').hidden=true;$('customerListCard').hidden=false;customer360Name=null;$('customerEditor').hidden=true;recordTrail=[];updateFloatingBack();$('customerListCard').scrollIntoView({block:'start'})};$('customer360Content').onclick=e=>{const t=e.target;if(t.closest('[data-customer-edit]')){editCustomer(t.closest('[data-customer-edit]').dataset.customerEdit);return}let b=t.closest('[data-customer-quote]');if(b){showRecord('quote',b.dataset.customerQuote);return}b=t.closest('[data-customer-project]');if(b){showRecord('project',b.dataset.customerProject);return}b=t.closest('[data-customer-todo]');if(b){const rec=todoItems().find(x=>String(x.id)===String(b.dataset.customerTodo));if(rec?.date){selectedDate=rec.date;monthDate=new Date(rec.date+'T12:00:00')}showRecord('todo',b.dataset.customerTodo)}};$('saveCustomer').onclick=saveCustomer;$('cancelCustomer').onclick=()=>{$('customerEditor').hidden=true;if(customerDetailEditing){customerDetailEditing=false;$('panel-customers').classList.remove('is-editing');if(customer360Name)showCustomer360(customer360Name);updateFloatingBack()}};
 function shiftMonth(delta){const d=Math.max(1,Number(selectedDate.slice(-2))||1);monthDate=new Date(monthDate.getFullYear(),monthDate.getMonth()+delta,1);const max=new Date(monthDate.getFullYear(),monthDate.getMonth()+1,0).getDate();selectedDate=localDate(new Date(monthDate.getFullYear(),monthDate.getMonth(),Math.min(d,max)));renderCalendar()}
 function selectMonth(y,m){const day=Math.min(Number(selectedDate.slice(-2))||1,new Date(y,m+1,0).getDate());monthDate=new Date(y,m,1);selectedDate=localDate(new Date(y,m,day));renderCalendar()}
@@ -925,6 +970,20 @@ document.addEventListener('keydown',e=>{
    Fixed cloud controls live in the host, never at the bottom of a tall iframe. */
 const backToTop=$('backToTop');
 const cloudFrame=$('cloudWorkspace');
+const queryQuoteDraftIdentity=()=>cloudFrame.contentWindow?.postMessage({type:'HONBIN_QUERY_QUOTE_DRAFT_IDENTITY'},location.origin);
+cloudFrame.addEventListener('load',queryQuoteDraftIdentity);
+window.addEventListener('message',event=>{
+ if(event.source!==cloudFrame.contentWindow||event.origin!==location.origin||event.data?.type!=='HONBIN_QUOTE_DRAFT_IDENTITY'||event.data.version!==1)return;
+ const incoming=typeof event.data.uid==='string'&&quoteUid.test(event.data.uid)?event.data.uid:'';
+ if(incoming===quoteDraftIdentity)return;
+ if(quoteDraftIdentity&&quoteEditorIdentity===quoteDraftIdentity&&!$('quoteEditor').hidden){
+  $('quoteEditor').hidden=true;$('quoteItems').replaceChildren();
+  for(const field of QUOTE_FIELDS)$(field).value='';
+  quoteEditorDirty=false;quoteDraftInUse=false;quoteEditorIdentity='';
+ }
+ quoteDraftIdentity=incoming;renderQuoteDraftButtons();
+});
+queryQuoteDraftIdentity();
 let privateNoteHostMode=false,privateReadyWait=0,backupHostMode=false,backupReadyWait=0;
 window.addEventListener('message',event=>{
  if(event.source!==cloudFrame.contentWindow||event.origin!==location.origin||event.data?.version!==1)return;
