@@ -33,19 +33,17 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  check(await page.locator('#panel-cloud').isVisible()&&
   (await page.locator('#cloudWorkspace').getAttribute('src'))===(await page.locator('#cloudWorkspace').getAttribute('data-src')) && /^\/honbin-crm-auth-test\/workspace-v2\.html\?embedded=1&v=/i.test(await page.locator('#cloudWorkspace').getAttribute('src')),
   '雲端記事任務在 CRM 第九頁載入，保留原本八頁');
- check(await page.locator('#panel-cloud .cloud-panel-title').evaluate(el=>
-  el.getBoundingClientRect().height<55&&
-  getComputedStyle(el.querySelector('h2')).display==='none'&&
-  el.querySelector('#pushHostButton').getBoundingClientRect().height>=44),
-  'iPhone 雲端頁不重複標題，通知操作維持可點擊');
+ check(await page.locator('#panel-cloud #pushHostButton').count()===0&&
+  await page.locator('#panel-settings #pushHostButton').count()===1&&await page.locator('#pushHostButton').isHidden(),
+  '手機通知只在設定，不占雲端日常頁首');
  // The cloud iframe is now auto-sized to its real contents, leaving just
  // one continuous iPhone viewport, no nested swipe-to-bottom handoff.
  // Fulfill its same-origin HTML with a stable long document, without Firebase.
  await page.route('**/honbin-crm-auth-test/workspace-v2.html**',route=>route.fulfill({
   status:200,contentType:'text/html',
   body:'<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>'+
-   '<body style="margin:0"><main id="cloudLongContent" style="height:2400px">雲端共用記事長頁面</main>'+
-   '<button type="button" id="refreshCloud" onclick="this.dataset.didRefresh=\'yes\'">重新整理</button></body></html>'
+   '<body style="margin:0"><button type="button" id="refreshCloud" onclick="this.dataset.didRefresh=\'yes\'">重新整理</button>'+
+   '<main id="cloudLongContent" style="height:2400px">雲端共用記事長頁面</main></body></html>'
  }));
  // Update source after page.route is active, then trigger iframe navigation.
  await page.locator('#cloudWorkspace').evaluate(frame=>{
@@ -56,39 +54,31 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
   const frame=document.querySelector('#cloudWorkspace');
   return frame?.contentDocument?.getElementById('cloudLongContent')&&frame.clientHeight>2350;
  },{timeout:8000});
- check(await page.locator('#refreshCloudOuter').isVisible(),
-  '雲端浮動重新整理在 CRM 外層顯示，內頁不重複顯示');
+ const refreshInFrame=page.frameLocator('#cloudWorkspace').locator('#refreshCloud');
+ check(await page.locator('#refreshCloudOuter').count()===0&&await refreshInFrame.isVisible(),
+  '雲端只有一個原位重新整理入口');
  check(await page.locator('#cloudWorkspace').evaluate(frame=>{
   const own=frame.contentWindow;
   return frame.clientHeight>=2400&&own.scrollY===0;
  }), '雲端記事 iframe 已依內容自動展開，不再產生第二個獨立捲動區');
- await page.locator('#refreshCloudOuter').click();
+ await refreshInFrame.click();
  check(await page.locator('#cloudWorkspace').evaluate(frame=>
    frame.contentDocument.getElementById('refreshCloud').dataset.didRefresh==='yes'),
-  '外層浮動重新整理可以觸發雲端記事的原本更新功能');
+  '原位重新整理可以觸發雲端記事的原本更新功能');
  await page.evaluate(()=>{
   const f=document.querySelector('#cloudWorkspace');
   window.scrollTo(0,f.getBoundingClientRect().top+1600+window.scrollY);
  });
- await page.waitForFunction(()=>!document.querySelector('#backToTop').hidden);
+ await page.waitForFunction(()=>window.scrollY>600);
  check(await page.evaluate(()=>window.scrollY>600&&
    document.querySelector('#cloudWorkspace').contentWindow.scrollY===0),
   '下滑雲端記事長內容，只有 CRM 主頁捲動、無內外交界卡頓');
- check(await page.evaluate(()=>{
-  const refresh=document.querySelector('#refreshCloudOuter');
-  const top=document.querySelector('#backToTop');
-  const details=document.querySelector('#floatingGoBack');
-  const a=refresh.getBoundingClientRect(),b=top.getBoundingClientRect();
-  const bottomSpace=innerHeight-a.bottom;
-  const placement=el=>getComputedStyle(el).bottom;
-  return !refresh.hidden&&!top.hidden &&
-   Math.abs(a.bottom-b.bottom)<=1 &&
-   bottomSpace>=20&&bottomSpace<=75 &&
-   placement(refresh)===placement(top) &&
-   placement(top)===placement(details) &&
-   a.left>=0&&b.right<=innerWidth;
- }), 'iPhone 浮動重新整理及回頂端對齊並下移至安全區上方，兩者可點擊');
- await page.locator('#backToTop').click();
+ check(await page.locator('#cloudBackToTop').evaluate(el=>{
+  const frame=document.querySelector('#cloudWorkspace');
+  return document.querySelector('#backToTop').hidden && getComputedStyle(el).position!=='fixed' &&
+   el.getBoundingClientRect().top>=frame.getBoundingClientRect().bottom;
+ }), '雲端長頁無任何固定按鈕，回頂端在 iframe 底下，不擋末列');
+ await page.locator('#cloudBackToTop').click();
  await page.waitForFunction(()=>window.scrollY<10);
  check(await page.evaluate(()=>window.scrollY<10),
   '唯一回頂端按鈕將整個 CRM 與共用記事畫面一起帶回頁首');
@@ -120,7 +110,7 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
    panel.querySelector('#taskForm').hidden;
  }), 'iPhone 發布任務成功後，外層 CRM 自動返回任務列表頂部，編輯表單保持收起');
  await page.frameLocator('#cloudWorkspace').locator('#tasksPanel').evaluate(panel=>panel.remove());
- await page.locator('#backToTop').click();
+ await page.locator('#cloudBackToTop').click();
  await page.waitForFunction(()=>window.scrollY<10);
  await page.locator('#cloudWorkspace').evaluate(frame=>
   frame.contentDocument.getElementById('cloudLongContent').style.height='700px');

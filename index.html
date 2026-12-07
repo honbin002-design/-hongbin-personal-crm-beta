@@ -309,12 +309,21 @@
 .legacy-quote .q-letterhead-img{aspect-ratio:716 / 169;object-fit:fill!important}
 /* Shared compact CRM density */
 .app{padding-top:8px}.head{padding:9px 12px 7px}.nav{padding:5px;gap:4px}.nav button{min-height:42px}.panel{padding:7px 0}.card{padding:10px 12px;margin-bottom:7px}.row{gap:5px;margin:6px 0}.actions{gap:5px;margin:8px 0}.listItem{padding:8px 0}h2{margin-bottom:7px}h3{margin:9px 0 5px}label{margin:6px 0 3px}button{min-height:38px;padding:6px 10px}input:not([type=checkbox]):not([type=radio]),select{min-height:38px;padding:6px 8px;font-size:16px}.grid{column-gap:9px}.items{padding:7px;margin:6px 0}.cal{margin:7px 0}.day{min-height:48px}.weekday{padding:3px 0}
+@media screen {
+ #panel-cloud .cloudWorkspace{border:0;border-radius:0;background:transparent}
+ #panel-cloud{padding:1px 0 0}
+ .head+nav.nav>button{font-size:clamp(11px,3vw,14px);min-height:44px}
+ #localQuickSearch:not([open]){box-shadow:none;border-radius:8px;padding-block:3px;margin-block:4px}
+ #localQuickSearch summary{min-height:36px;align-content:center}
+ .cloud-footer{display:flex;justify-content:flex-end;margin-top:4px}.cloud-footer button{min-height:44px}
+ #phoneNotificationSettings #pushHostButton{min-height:44px}
+}
 </style>
 </head>
 <body><div class="app">
 <header class="head"><h1>鴻繽科技 CRM</h1></header>
 <nav class="nav" aria-label="主要功能">
-<button type="button" data-tab="cloud" class="cloudTab active">雲端記事與任務</button>
+<button type="button" data-tab="cloud" class="cloudTab active" aria-label="雲端記事與任務">雲端工作區</button>
 <button type="button" data-tab="customers">客戶管理</button>
 <button type="button" data-tab="calendar">待辦日曆</button>
 <button type="button" data-tab="projects">專案追蹤</button>
@@ -474,14 +483,13 @@
 </section>
 <section class="panel" id="panel-cloud">
  <div class="card" id="hostPrivateNoteTabs" hidden><div class="actions personal-note-tabs" role="group" aria-label="本機筆記分頁"><button type="button" id="hostReturnQuickNote" class="secondary" aria-pressed="false">隨手記</button><button type="button" aria-pressed="true">記事</button></div><p id="hostPrivateCompatibility" class="muted" role="status" hidden></p></div>
- <div class="card cloud-panel-title" id="hostCloudTitle"><h2>雲端記事與任務</h2><button id="pushHostButton" type="button" class="secondary" aria-label="檢查或啟用 iPhone 系統通知">檢查手機通知</button></div>
  <div id="calendarLoginGuide" class="card" hidden><span>先登入 Google 帳號，再繼續日曆連線。</span> <button type="button" id="calendarLoginReturn" class="secondary">登入後返回日曆設定</button></div>
- <p id="pushHostStatus" class="cloud-push-status" role="status" aria-live="polite"></p>
  <div class="card" id="hostBackupTools" hidden><button id="hostReturnBackup" type="button" class="secondary">← 返回備份專區</button><p id="hostBackupCompatibility" class="muted" hidden>進階備份尚未就緒。你可以回到備份專區稍後重試，資料不會被清除。</p></div>
- <iframe id="cloudWorkspace" class="cloudWorkspace" title="鴻繽 CRM 雲端記事與任務" loading="eager" scrolling="no" src="/honbin-crm-auth-test/workspace-v2.html?embedded=1&v=20261208-refine3" data-src="/honbin-crm-auth-test/workspace-v2.html?embedded=1&v=20261208-refine3"></iframe>
+ <iframe id="cloudWorkspace" class="cloudWorkspace" title="鴻繽 CRM 雲端記事與任務" loading="eager" scrolling="no" src="/honbin-crm-auth-test/workspace-v2.html?embedded=1&v=20261208-layout5" data-src="/honbin-crm-auth-test/workspace-v2.html?embedded=1&v=20261208-layout5"></iframe>
+ <div class="cloud-footer"><button id="cloudBackToTop" type="button" class="weak">↑ 回頂端</button></div>
 </section>
 <section class="panel" id="panel-settings" hidden>
-<div class="card settings-heading"><h2>設定</h2></div>
+<div class="card settings-heading"><h2>設定</h2></div><section class="card" id="phoneNotificationSettings"><h3>手機通知</h3><button id="pushHostButton" type="button" class="secondary" aria-label="檢查或啟用 iPhone 系統通知">檢查手機通知</button><p id="pushHostStatus" class="cloud-push-status" role="status" aria-live="polite"></p></section>
 <div class="card" id="iphoneCalendarExport" style="margin:12px 0;background:#f7fafc">
 <h3>匯出至 iPhone 行事曆</h3>
 <p id="calendarExportSelectedDate" class="muted"></p>
@@ -543,11 +551,10 @@
 </div>
 <div id="printRoot" hidden></div><div id="toast" role="status" aria-live="polite"></div><div id="smartSuggestions" role="listbox" hidden aria-label="候選選項"></div>
 <button type="button" id="floatingGoBack" aria-label="回上頁" title="回上頁" hidden><span aria-hidden="true">‹</span> 回上頁</button>
-<button type="button" id="refreshCloudOuter" aria-label="重新整理雲端記事與任務" title="重新整理雲端記事與任務" hidden>↻ 重新整理</button>
 <button type="button" id="backToTop" aria-label="回到頁面最上方" title="回到最上方" hidden><span aria-hidden="true">↑</span> 回頂端</button>
 <!-- 舊版 Service Worker 相容註記：r73-fixes.js 只作識別，不載入舊功能。 -->
 <script src="./quote-vector-pdf.js?v=20261130-price-unit-20261118-ttf-margin-20261112-quote-letterhead-v3" defer></script>
-<script src="./simple-core.js?v=20261208-refine4-opt-quick3-compat2-timeline1-private1-cloud-home4-20261204-cell-fix-20261130-price-unit-20261112-push-content-20261112-letterhead-v3-20261028-calendar-backup" defer></script>
+<script src="./simple-core.js?v=20261208-layout5-opt-quick3-compat2-timeline1-private1-cloud-home4-20261204-cell-fix-20261130-price-unit-20261112-push-content-20261112-letterhead-v3-20261028-calendar-backup" defer></script>
 <script type="module" src="./owner-prices.mjs?v=20261022"></script>
 <script type="module" src="./calendar-ics-ui.mjs?v=20261027a"></script>
 <script type="module" src="./calendar-google-sync-ui.mjs?v=20261029-pause-preference"></script>
@@ -563,7 +570,7 @@
  new MutationObserver(compactPushStatus).observe(pushStatus,{childList:true,characterData:true,subtree:true});
  compactPushStatus();
 </script>
-<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-refine4').catch(()=>{}))}</script>
+<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-layout5').catch(()=>{}))}</script>
 </body></html>
 
 

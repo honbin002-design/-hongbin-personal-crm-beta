@@ -1026,6 +1026,7 @@ queryQuoteDraftIdentity();
 let privateNoteHostMode=false,privateReadyWait=0,backupHostMode=false,backupReadyWait=0;
 window.addEventListener('message',event=>{
  if(event.source!==cloudFrame.contentWindow||event.origin!==location.origin||event.data?.version!==1)return;
+ if(event.data.type==='HONBIN_OPEN_PHONE_SETTINGS'&&currentTab==='cloud'){openTab('settings');$('phoneNotificationSettings').scrollIntoView({block:'start'});}
  if(event.data.type==='HONBIN_LOCAL_PRIVATE_READY'&&privateNoteHostMode){
   clearTimeout(privateReadyWait);$('hostPrivateCompatibility').hidden=true;
  }
@@ -1042,7 +1043,6 @@ function syncPrivateNoteHost(){
  },3500);
  $('hostPrivateNoteTabs').hidden=!privateNoteHostMode;
  $('hostBackupTools').hidden=!backupHostMode;$('hostBackupCompatibility').hidden=true;
- $('hostCloudTitle').hidden=privateNoteHostMode||backupHostMode;
  if(backupHostMode){
   for(const b of document.querySelectorAll('[data-tab]')){b.classList.toggle('active',b.dataset.tab==='backup');b.setAttribute('aria-selected',String(b.dataset.tab==='backup'));}
   backupReadyWait=setTimeout(()=>{if(currentTab==='cloud'&&backupHostMode)$('hostBackupCompatibility').hidden=false;},3500);
@@ -1055,7 +1055,6 @@ $('hostReturnQuickNote').onclick=()=>openTab('notes');
 $('openCloudBackup').onclick=event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();openTab('cloud',{backupTools:true});};
 $('hostReturnBackup').onclick=()=>openTab('backup');
 cloudFrame.addEventListener('load',syncPrivateNoteHost);
-const refreshCloudOuter=$('refreshCloudOuter');
 let cloudResizeObserver=null,cloudResizeFrame=0;
 const observedCloudFocus=new WeakSet();
 function cloudDocument(){
@@ -1109,8 +1108,7 @@ function observeCloudSize(){
 function updateBackToTop(){
  const offset=window.scrollY||document.documentElement.scrollTop||0;
  const typing=!!cloudDocument()?.activeElement?.matches('#richNoteEditor .rn-input,#localPrivateNotesPanel input,#localPrivateNotesPanel textarea,#ordersMount');
- backToTop.hidden=offset<180||typing;
- refreshCloudOuter.hidden=currentTab!=='cloud'||$('panel-cloud').hidden||typing||backupHostMode||privateNoteHostMode;
+ backToTop.hidden=offset<180||typing||currentTab==='cloud';
 }
 // The cloud iframe has no independent scrollbar on iPhone. An edit click in
 // that frame must move the parent CRM window to the real note input instead.
@@ -1145,18 +1143,11 @@ window.addEventListener('message',event=>{
  }));
 });
 cloudFrame.addEventListener('load',observeCloudSize);
-refreshCloudOuter.onclick=()=>{
- const control=cloudDocument()?.getElementById('refreshCloud');
- if(control&&!control.disabled)control.click();
- else{
-  const status=cloudDocument()?.getElementById('message');
-  if(status)status.textContent='請先登入雲端記事，再使用重新整理功能。';
- }
-};
 backToTop.onclick=()=>{
  const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  window.scrollTo({top:0,behavior:reduced?'instant':'smooth'});
 };
+$('cloudBackToTop').onclick=backToTop.onclick;
 window.addEventListener('scroll',updateBackToTop,{passive:true});
 window.visualViewport?.addEventListener('resize',updateBackToTop,{passive:true});
 window.addEventListener('pageshow',()=>{
