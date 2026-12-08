@@ -851,12 +851,19 @@ async function saveProduct(){
 function linkedTodoCustomer(t){
  return String(t.customerName||t.customer||getCRM().customers.find(x=>t.customerId!=null&&String(x.id)===String(t.customerId))?.name||'').trim();
 }
-function relatedCustomer(name){
- const key=norm(name);
- const quotes=getQuotes().filter(q=>norm(q.fields?.qdCustomer||q.customerName||q.customer)===key);
- const projects=getCRM().projects.filter(p=>norm(projectCustomerName(p))===key);
- const todos=getCRM().todos.filter(t=>norm(linkedTodoCustomer(t))===key);
- const customerPrices=(Array.isArray(getMaster().customerPrices)?getMaster().customerPrices:[]).filter(p=>norm(p.customerName)===key);
+function relatedCustomer(customer){
+ const key=String(customer.name||'').normalize('NFC').trim(),crm=getCRM(),master=getMaster();
+ const sameName=value=>!!key&&typeof value==='string'&&value.normalize('NFC').trim()===key;
+ const bindingIds=new Set(crm.customers.filter(x=>sameName(x.name)&&x.id!=null&&String(x.id)!=='').map(x=>String(x.id)));
+ const uniqueName=bindingIds.size<2&&master.customers.filter(x=>sameName(x.name)).length<2;
+ const linked=(id,savedName)=>uniqueName&&(id!=null&&String(id)!==''
+  ?bindingIds.size===1&&bindingIds.has(String(id))
+  :sameName(savedName));
+ const quotes=getQuotes().filter(q=>linked(q.customerId,q.fields?.qdCustomer||q.customerName||q.customer));
+ const projects=crm.projects.filter(p=>linked(p.customerId,p.customerName));
+ const todos=crm.todos.filter(t=>linked(t.customerId,t.customerName||t.customer));
+ // ERP price snapshots use their own record IDs; only their explicit customer field is comparable here.
+ const customerPrices=(Array.isArray(master.customerPrices)?master.customerPrices:[]).filter(p=>uniqueName&&sameName(p.customerName));
  return {quotes,projects,todos,customerPrices};
 }
 function customerTimeline({quotes=[],projects=[],todos=[]}){
@@ -871,7 +878,7 @@ function customerTimeline({quotes=[],projects=[],todos=[]}){
 function showCustomer360(name){
  const customer=customerByName(name);if(!customer)return;
  customer360Name=customer.name;rememberQuick('customer',customer.name,customer);
- const related=relatedCustomer(name);
+ const related=relatedCustomer(customer);
  const timeline=customerTimeline(related);
  const metrics=[['報價單',related.quotes.length],['專案',related.projects.length],['待辦',related.todos.length],['ERP 使用產品',related.customerPrices.length]];
  $('customer360Title').textContent=customer.name;
