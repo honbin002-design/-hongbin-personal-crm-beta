@@ -103,7 +103,28 @@ document.addEventListener('input',e=>{const shown=shownBusinessFields.get(e.targ
 let currentTab='cloud',editCustomerName=null,editCustomerCrmId=null,editQuoteId=null,editTodoId=null,editProjectId=null,editSupplierIndex=null,editProductIndex=null,editNoteId=null,creatingNote=false,selectedDate=localDate(),monthDate=new Date(),lastPdfUrl=null,customer360Name=null;
 const QUOTE_FIELDS=['qdCustomer','qdContact','qdTel','qdFax','qdNo','qdDate','qdDelivery','qdPayment','qdPlace','qdValid','qdSales','qdSalesTel','qdNotes'];
 const defaults={qdDelivery:'有庫存 3 天內交貨，如無庫存需 30 天',qdPayment:'次月60天',qdPlace:'貴公司交貨處或指定交貨處',qdValid:'三十日',qdNotes:'1：以上價格為未稅價。\n2：實際價格以訂單確認為準。\n3：特殊規格或需求，請先行告知。'};
-function toast(msg){const n=$('toast');n.textContent=msg;n.style.display='block';setTimeout(()=>{n.style.display='none'},2500)}
+let toastTimer=0;
+const importantFeedback=[];
+function toast(msg,{important=false,source='local'}={}){
+ const text=String(msg??'').trim().slice(0,1500);if(!text)return;
+ if(important){
+  if(!importantFeedback.some(x=>x.text===text&&x.source===source))importantFeedback.push({text,source});
+  showImportantFeedback();return;
+ }
+ const n=$('toast');clearTimeout(toastTimer);n.textContent=text;n.style.display='block';
+ toastTimer=setTimeout(()=>{n.style.display='none';n.textContent='';},3500);
+}
+function showImportantFeedback(){
+ const current=importantFeedback[0],panel=$('crmFeedbackAlert');
+ $('crmFeedbackText').textContent=current?.text||'';panel.hidden=!current;
+}
+$('crmFeedbackConfirm').onclick=()=>{importantFeedback.shift();showImportantFeedback();};
+window.honbinWorkspaceFeedback=(source,kind,message)=>{
+ if(source!==$('cloudWorkspace').contentWindow||!['clear','routine','important'].includes(kind))return false;
+ if(kind==='clear'){for(let i=importantFeedback.length-1;i>=0;i--)if(importantFeedback[i].source==='workspace')importantFeedback.splice(i,1);showImportantFeedback();return true;}
+ if(currentTab!=='cloud')return false;
+ toast(message,{important:kind==='important',source:'workspace'});return true;
+};
 // Separate, read-only record views with a simple back trail; no persisted navigation state.
 let recordView=null,recordTrail=[],editorFromRecord=null,customerDetailEditing=false;
 const RECORD_TABS={quote:'quotes',supplier:'suppliers',product:'products',project:'projects',todo:'calendar',note:'notes'};
@@ -184,7 +205,7 @@ function showRecord(kind,key,push=true){
  if(push){recordTrail.push(listContext());rememberQuick(kind,key,record);}
  recordView={kind,key:String(key)};editorFromRecord=null;currentTab=tab;
  const tools=$('recordQuickOperations');tools.replaceChildren();tools.hidden=kind!=='product';
- if(kind==='product')for(const [k,label] of [['order','＋訂貨'],['quote','＋報價']]){
+ if(kind==='product')for(const [k,label] of [['note','＋記事'],['order','＋訂貨'],['quote','＋報價']]){
   const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent=label;
   btn.onclick=()=>startQuick(k,{product:record,customer:record.customerName||''});tools.append(btn);
  }
@@ -314,7 +335,7 @@ async function saveQuoteLocalDraft(){
 function resumeQuoteLocalDraft(){
  const saved=quoteDraft();if(!saved)return;
  const source=saved.sourceId===null?null:getQuotes().find(q=>String(q.id)===String(saved.sourceId));
- if(saved.sourceId!==null&&(!source||JSON.stringify(source)!==saved.baseline)){toast('原報價已變動。保留草稿，不會覆蓋新版本。');return;}
+ if(saved.sourceId!==null&&(!source||JSON.stringify(source)!==saved.baseline)){toast('原報價已變動。保留草稿，不會覆蓋新版本。',{important:true});return;}
  editQuote(saved.sourceId);
  for(const field of QUOTE_FIELDS)if(typeof saved.data.fields[field]==='string'){if(field==='qdCustomer')setBusinessField(field,saved.data.fields[field]);else $(field).value=saved.data.fields[field];}
  $('quoteItems').replaceChildren();(saved.data.items.length?saved.data.items:[{}]).slice(0,300).forEach(addItem);
@@ -348,7 +369,7 @@ function copyViewedQuote(){
 function quoteData(){const fields={};QUOTE_FIELDS.forEach(k=>fields[k]=field(k));return {fields,items:collectItems()}}
 function validateQuote(x){if(!x.fields.qdCustomer){alert('請輸入報價客戶');return false}if(!x.fields.qdNo){alert('請輸入報價編號');return false}if(!x.items.some(i=>i.name)){alert('請至少輸入一個品項');return false}if(x.items.some(i=>!Number.isFinite(i.qty)||i.qty<=0||!Number.isFinite(Number(i.price||0))||Number(i.price||0)<0)){alert('數量需大於 0，單價不可為負數');return false}return true}
 async function saveQuote(){if(quoteFormalSaving)return;const data=quoteData();if(!validateQuote(data))return;const list=getQuotes(),i=list.findIndex(x=>editQuoteId!=null&&String(x.id)===String(editQuoteId));const duplicate=list.some((x,j)=>j!==i&&norm(x.fields?.qdNo)===norm(data.fields.qdNo));if(duplicate&&(i<0||norm(list[i]?.fields?.qdNo)!==norm(data.fields.qdNo))){alert('報價編號已存在。為保護舊資料，請使用不同編號。');return}
- const existing=i>=0?list[i]:null;if(editQuoteId!=null&&(!existing||JSON.stringify(existing)!==quoteEditBaseline)){toast('正式報價已變動，未覆蓋；請重新開啟。');return;}const next={...(existing||{}),id:existing?.id??uniqueId(),fields:data.fields,items:data.items};if(i>=0)list[i]=next;else list.unshift(next);const editor=quoteEditEpoch,epoch=quoteDraftAccountEpoch,account=quoteDraftIdentity,key=quoteDraftKey(),panel=$('quoteEditor');
+ const existing=i>=0?list[i]:null;if(editQuoteId!=null&&(!existing||JSON.stringify(existing)!==quoteEditBaseline)){toast('正式報價已變動，未覆蓋；請重新開啟。',{important:true});return;}const next={...(existing||{}),id:existing?.id??uniqueId(),fields:data.fields,items:data.items};if(i>=0)list[i]=next;else list.unshift(next);const editor=quoteEditEpoch,epoch=quoteDraftAccountEpoch,account=quoteDraftIdentity,key=quoteDraftKey(),panel=$('quoteEditor');
  quoteFormalSaving=true;panel.inert=true;
  try{
  if(!await store(KEYS.quotes,list))return;
@@ -1119,7 +1140,7 @@ function completeQuoteProduct(el){
   const hint=quoteProductKey(item.querySelector(byModel?'.it-name':'.it-model')?.value);
   if(hint)matches=matches.filter(p=>quoteProductKey(byModel?productName(p):productModel(p))===hint);
  }
- if(matches.length!==1){if(matches.length>1)toast('有同名或同品號的多筆產品，請核對後自行填寫規格及單位。');return;}
+ if(matches.length!==1){if(matches.length>1)toast('有同名或同品號的多筆產品，請核對後自行填寫規格及單位。',{important:true});return;}
  const p=matches[0],fields={name:productName(p),model:productModel(p),spec:p.spec||p.specification||'',unit:p.unit??p.salesUnit??p.inventoryUnit??''};
  for(const [name,value] of Object.entries(fields)){const field=item.querySelector('.it-'+name);if(field&&!field.value.trim()&&value)field.value=value;}
  quoteEditorDirty=true;void saveQuoteLocalDraft();
@@ -1372,7 +1393,7 @@ function catalogLookup(kind,query,customer,all,exact=false){
 }
 let partMasterLoader=null,partMasterInstance=null;
 function allowPartMaster(source){
- return currentTab==='cloud'&&source===$('cloudWorkspace').contentWindow&&!backupHostMode&&!privateNoteHostMode;
+ return currentTab==='cloud'&&source===$('cloudWorkspace').contentWindow&&!backupHostMode;
 }
 window.honbinPartMaster=async source=>{
  if(!allowPartMaster(source)||!window.crypto?.subtle)throw Error('請從 CRM 雲端記事開啟。');
@@ -1386,6 +1407,23 @@ window.honbinPartMaster=async source=>{
  const result=await partMasterInstance.load();
  if(!allowPartMaster(source))throw Error('雲端工作區已離開。');
  return result;
+};
+window.honbinOpenLinkedMaster=async(source,kind,id)=>{
+ if(!allowPartMaster(source)||!['customer','product'].includes(kind)||!/^([CP])_[a-f0-9]{64}$/.test(id))return false;
+ const master=await window.honbinPartMaster(source);
+ if(!allowPartMaster(source))return false;
+ const from=listContext();
+ if(kind==='customer'){
+  const entity=master.customers.find(r=>r.id===id);
+  if(!entity||!customerByName(entity.name))return false;
+  openTab('customers');recordTrail.push(from);showCustomer360(entity.name);updateFloatingBack();return true;
+ }
+ const entity=master.items.find(r=>r.id===id);
+ if(!entity)return false;
+ const m=getMaster().products,matched=m.map((x,i)=>[x,i]).filter(([x])=>productModel(x)===entity.code&&productName(x)===entity.name&&
+  (productSupplier(x)||String(x.supplierShortName||'').trim())===entity.vendor);
+ if(matched.length!==1)return false;
+ openTab('products');recordTrail.push(from);showRecord('product',matched[0][1],false);updateFloatingBack();return true;
 };
 function quickFormContext(context){
  const customer=context.customer?String(context.customer).slice(0,130):'';
