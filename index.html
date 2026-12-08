@@ -458,7 +458,7 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
  <div id="globalSearchFilters" role="group" aria-label="資料類型" class="global-search-filters">
   <button type="button" data-search-type="all" aria-pressed="true">全部</button><button type="button" data-search-type="customers" aria-pressed="false">客戶</button><button type="button" data-search-type="products" aria-pressed="false">產品</button><button type="button" data-search-type="notes" aria-pressed="false">記事</button><button type="button" data-search-type="orders" aria-pressed="false">訂貨</button><button type="button" data-search-type="tasks" aria-pressed="false">任務</button>
  </div>
- <p id="globalSearchStatus" class="muted" role="status"></p><div id="globalSearchResults"></div>
+ <p id="globalSearchStatus" class="muted" role="status"></p><button id="manualNotesMore" class="secondary" type="button" hidden>讀取目前記事簿下一批</button><p id="manualNotesStatus" class="muted" role="status"></p><div id="globalSearchResults"></div>
 </section>
 <section class="panel home-dashboard" id="panel-home" hidden aria-label="CRM 首頁">
  <div class="home-search"><input id="homeSearch" type="search" aria-label="搜尋客戶、產品、記事" placeholder="搜尋客戶、產品、記事…"><button id="homeSearchOpen" type="button" class="secondary">搜尋</button></div>
@@ -690,7 +690,7 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
 </div>
 <!-- 舊版 Service Worker 相容註記：r73-fixes.js 只作識別，不載入舊功能。 -->
 <script src="./quote-vector-pdf.js?v=20261130-price-unit-20261118-ttf-margin-20261112-quote-letterhead-v3" defer></script>
-<script src="./simple-core.js?v=20261208-quotedraft1" defer></script>
+<script src="./simple-core.js?v=20261208-manualnote1" defer></script>
 <script type="module" src="./owner-prices.mjs?v=20261208-ondemand1"></script>
 <script type="module" src="./calendar-ics-ui.mjs?v=20261208-audit7"></script>
 <script type="module" src="./calendar-google-sync-ui.mjs?v=20261208-mainmenu1"></script>
