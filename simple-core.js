@@ -811,15 +811,24 @@ function productEntries(){return getMaster().products.filter(x=>productName(x))}
 function renderSuppliers(){
  fillCustomerNames();const q=norm(field('supplierSearch')),m=getMaster();
  const list=m.suppliers.map((s,i)=>({...s,__index:i})).filter(s=>supplierName(s)&&(!q||norm([supplierName(s),s.shortName,s.contact,s.tel,s.email].join(' ')).includes(q)));
+ const counts=new Map();
+ for(const product of m.products){
+  const name=norm(productSupplier(product));if(name)counts.set(name,(counts.get(name)||0)+1);
+ }
  $('supplierList').innerHTML=list.length?list.map(s=>{
-  const count=m.products.filter(p=>norm(productSupplier(p))===norm(supplierName(s))).length;
-  return '<div class="listItem"><div class="listTitle">'+esc(supplierName(s))+'</div>'+
-   (s.shortName?'<div class="sub">簡稱：'+esc(s.shortName)+'</div>':'')+
-   '<div class="sub">'+esc([s.contact,s.tel,s.email].filter(Boolean).join(' ｜ ')||'來源檔未提供聯絡資訊')+'</div>'+
-    '<div class="sub">旗下產品：'+count+' 款</div>'+
-   (s.needsSupplierNameReview?'<div class="warn">供應商全名待核對（由已確認客戶對照補全）</div>':'')+
-   '<button type="button" class="secondary" data-supplier="'+s.__index+'">查看資料</button> '+
-   '<button type="button" class="secondary supplier-products-link" data-supplier-browse="'+s.__index+'">查看旗下產品</button></div>';
+  const name=supplierName(s),count=counts.get(norm(name))||0,short=String(s.shortName||'').trim();
+  const contact=[s.contact,s.tel].filter(Boolean).join(' · ');
+  const review='供應商全名待核對（由已確認客戶對照補全）';
+  return '<div class="listItem supplier-row"><div class="listTitle supplier-row-title">'+esc(name)+'</div>'+
+   '<div class="supplier-row-bottom"><div class="supplier-row-meta">'+
+   '<div class="supplier-row-summary">'+(short&&short!==name?'<span class="supplier-row-short" title="'+esc(short)+'">'+esc(short)+'</span>':'')+
+   '<span class="supplier-row-count">'+count+' 款產品</span></div>'+
+   (s.needsSupplierNameReview?'<div class="warn supplier-row-contact" title="'+esc(review)+'" aria-label="'+esc(review)+'">全名待核</div>':
+    contact?'<div class="supplier-row-contact" title="'+esc(contact)+'">'+esc(contact)+'</div>':'')+
+   '</div><div class="supplier-row-actions">'+
+   '<button type="button" class="secondary" aria-label="查看資料：'+esc(name)+'" data-supplier="'+s.__index+'">資料</button>'+
+   '<button type="button" class="secondary" aria-label="查看旗下產品：'+esc(name)+'" data-supplier-browse="'+s.__index+'">產品</button>'+
+   '</div></div></div>';
  }).join(''):htmlListEmpty('尚無供應商，按新增供應商建立');
 }
 function editSupplier(index){
