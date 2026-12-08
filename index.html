@@ -189,6 +189,14 @@
 #backToTop[hidden]{display:none!important}
 #backToTop span{font-size:24px;line-height:1}
 #backToTop:focus-visible{outline:3px solid #cfad67;outline-offset:2px}
+#cloudRecordDock{position:fixed;z-index:904;bottom:calc(10px + env(safe-area-inset-bottom,0px));left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+#cloudRecordDock[hidden]{display:none!important}
+#cloudRecordDock button{pointer-events:auto;min-height:44px;max-width:calc(50% - 4px);border:1px solid #fff;border-radius:999px;padding:7px 12px;font-size:14px;background:#174a6a;color:#fff;box-shadow:0 2px 7px #102d4366}
+#cloudRecordDock button:focus-visible{outline:3px solid #cfad67;outline-offset:2px}
+html.cloud-note-dock-open{scroll-padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+html.cloud-note-dock-open #panel-cloud{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshCloudOuter{display:none!important}
+@media print{#cloudRecordDock{display:none!important}}
 
 
 
@@ -639,9 +647,13 @@
 <div id="printRoot" hidden></div><div id="toast" role="status" aria-live="polite"></div><div id="smartSuggestions" role="listbox" hidden aria-label="候選選項"></div>
 <button type="button" id="floatingGoBack" aria-label="回上頁" title="回上頁" hidden><span aria-hidden="true">‹</span> 回上頁</button>
 <button type="button" id="backToTop" aria-label="回到頁面最上方" title="回到最上方" hidden><span aria-hidden="true">↑</span> 回頂端</button>
+<div id="cloudRecordDock" role="group" aria-label="記事明細快捷導覽" hidden>
+ <button type="button" id="cloudRecordDockBack">‹ 返回列表</button>
+ <button type="button" id="cloudRecordDockTop">↑ 回到頂端</button>
+</div>
 <!-- 舊版 Service Worker 相容註記：r73-fixes.js 只作識別，不載入舊功能。 -->
 <script src="./quote-vector-pdf.js?v=20261130-price-unit-20261118-ttf-margin-20261112-quote-letterhead-v3" defer></script>
-<script src="./simple-core.js?v=20261208-audit12-opt-quick3-compat2-timeline1-private1-cloud-home4-20261204-cell-fix-20261130-price-unit-20261112-push-content-20261112-letterhead-v3-20261028-calendar-backup" defer></script>
+<script src="./simple-core.js?v=20261208-audit12-notedock1-opt-quick3-compat2-timeline1-private1-cloud-home4-20261204-cell-fix-20261130-price-unit-20261112-push-content-20261112-letterhead-v3-20261028-calendar-backup" defer></script>
 <script type="module" src="./owner-prices.mjs?v=20261022"></script>
 <script type="module" src="./calendar-ics-ui.mjs?v=20261208-audit7"></script>
 <script type="module" src="./calendar-google-sync-ui.mjs?v=20261208-audit7"></script>
@@ -657,7 +669,7 @@
  new MutationObserver(compactPushStatus).observe(pushStatus,{childList:true,characterData:true,subtree:true});
  compactPushStatus();
 </script>
-<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-audit11-customer').catch(()=>{}))}</script>
+<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-audit12-notedock1').catch(()=>{}))}</script>
 </body></html>
 
 

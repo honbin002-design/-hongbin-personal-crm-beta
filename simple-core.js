@@ -1413,7 +1413,34 @@ $('openCloudBackup').onclick=event=>{if(event.metaKey||event.ctrlKey||event.shif
 $('hostReturnBackup').onclick=()=>openTab('backup');
 $('openCloudPrivateBackup').onclick=()=>openTab('cloud',{backupTools:true,privateBackup:true});
 cloudFrame.addEventListener('load',syncPrivateNoteHost);
-let cloudResizeObserver=null,cloudResizeFrame=0;
+let cloudResizeObserver=null,cloudResizeFrame=0,cloudRecordDockObserver=null;
+let dockedBack=null,dockedBackDisplay='';
+function currentFloatingNote(){
+ const doc=cloudDocument(),record=doc?.getElementById('cloudRecordView');
+ const back=doc?.getElementById('cloudRecordBack'),note=doc?.getElementById('pinSharedNote');
+ // The pin control is unique to a shared note, even for read-only viewers.
+ return record&&!record.hidden&&record.dataset.mode==='view'&&note&&!note.hidden&&back&&!back.hidden?{record,back}:null;
+}
+function syncCloudRecordDock(){
+ const info=currentFloatingNote(),back=info?.back;
+ if(dockedBack!==back){
+  if(dockedBack)dockedBack.style.display=dockedBackDisplay;
+  dockedBack=back||null;
+  if(dockedBack){dockedBackDisplay=dockedBack.style.display;dockedBack.style.display='none'}
+ }
+ $('cloudRecordDock').hidden=!info;
+ document.documentElement.classList.toggle('cloud-note-dock-open',!!info);
+}
+$('cloudRecordDockBack').onclick=()=>{
+ const info=currentFloatingNote();if(!info)return;
+ // Reuse the original return path, including search-result and scroll restoration.
+ info.back.click();syncCloudRecordDock();queueCloudSize();
+};
+$('cloudRecordDockTop').onclick=()=>{
+ const info=currentFloatingNote();if(!info)return;
+ const top=window.scrollY+cloudFrame.getBoundingClientRect().top+info.record.getBoundingClientRect().top;
+ if(Number.isFinite(top))window.scrollTo({top:Math.max(0,top-12),behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+};
 const observedCloudFocus=new WeakSet();
 function cloudDocument(){
  if(currentTab!=='cloud'||$('panel-cloud').hidden)return null;
@@ -1443,8 +1470,16 @@ function queueCloudSize(){
 }
 function observeCloudSize(){
  if(cloudResizeObserver){cloudResizeObserver.disconnect();cloudResizeObserver=null}
+ if(cloudRecordDockObserver){cloudRecordDockObserver.disconnect();cloudRecordDockObserver=null}
  const doc=cloudDocument();
- if(!doc?.body)return;
+ if(!doc?.body){syncCloudRecordDock();return;}
+ if(typeof MutationObserver==='function'){
+  cloudRecordDockObserver=new MutationObserver(syncCloudRecordDock);
+  for(const id of ['cloudRecordView','cloudRecordBack','pinSharedNote']){
+   const node=doc.getElementById(id);
+   if(node)cloudRecordDockObserver.observe(node,{attributes:true,attributeFilter:['hidden','data-mode']});
+  }
+ }
  try{
   doc.documentElement.style.overflowY='hidden';
   doc.body.style.overflowY='visible';
@@ -1468,6 +1503,7 @@ function updateBackToTop(){
  const offset=window.scrollY||document.documentElement.scrollTop||0;
  const typing=!!cloudDocument()?.activeElement?.matches('#richNoteEditor .rn-input,#localPrivateNotesPanel input,#localPrivateNotesPanel textarea,#ordersMount');
  backToTop.hidden=offset<180||typing||currentTab==='cloud';
+ syncCloudRecordDock();
 }
 // The cloud iframe has no independent scrollbar on iPhone. An edit click in
 // that frame must move the parent CRM window to the real note input instead.
