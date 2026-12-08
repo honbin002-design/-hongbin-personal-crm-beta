@@ -394,7 +394,19 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
  #panel-cloud.quick-entry-host>.cloud-footer{display:none}
 }
 </style>
-<style>#localQuickSearch:not([open]){display:none}</style>
+<style>
+#localQuickSearch:not([open]){display:none}
+@media screen{
+ #panel-settings>.settings-heading{padding:5px 2px 3px;border:0;box-shadow:none;background:transparent;margin:0 0 4px}
+ #panel-settings>:is(#phoneNotificationSettings,.settings-extras),#panel-backup>.card+.card{
+  border:0;border-top:1px solid #d7e3ed;border-radius:0;background:transparent;box-shadow:none;padding:5px 2px;margin:4px 0
+ }
+ #panel-settings #phoneNotificationSettings h3,#panel-backup>.card+.card h3{margin:4px 0 2px}
+ #panel-settings>.settings-extras>summary,#panel-backup .backup-advanced>details>summary{min-height:44px;padding:5px 2px}
+ #panel-backup>.card:first-child .note{border:0;border-left:3px solid #c0d3e4;border-radius:0;padding:6px 8px;margin:8px 0 0}
+ #panel-notes>.card:has(.personal-note-tabs){border:0;box-shadow:none;background:transparent;padding:0;margin:0 0 5px}
+}
+</style>
 </head>
 <body><div class="app">
 <header class="head app-heading"><h1>鴻繽科技 CRM</h1><div><button id="homeNavigate" type="button" class="secondary" aria-label="CRM 首頁">首頁</button><button id="homeLocalQuick" type="button" class="secondary" aria-label="本機快搜與常用資料" aria-expanded="false" aria-controls="localQuickSearch">快搜</button><button id="homeNotifications" type="button" class="secondary" aria-label="通知">通知 <span id="homeUnread" hidden></span></button><button id="homeSettings" type="button" class="secondary" aria-label="設定">⚙</button></div></header>
