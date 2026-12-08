@@ -755,9 +755,13 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  check(await page.evaluate(()=>Array.isArray(JSON.parse(window.fixtureLocal.raw('hongbin_crm_formal_quotes_r73')))),
   'ERP 主資料匯入不修改已驗收的報價陣列');
  await page.locator('[data-tab="suppliers"]').click();
- check((await page.locator('#supplierList').innerText()).includes('虛構供應商有限公司')&&
-  (await page.locator('#supplierList').innerText()).includes('旗下產品：1 款'),
-  '供應商管理以 ERP 名稱為主並顯示旗下產品數');
+ const supplierRow=page.locator('#supplierList .supplier-row').filter({hasText:'虛構供應商有限公司'});
+ check(await supplierRow.locator('.supplier-row-title').innerText()==='虛構供應商有限公司'&&
+  await supplierRow.locator('.supplier-row-count').innerText()==='1 款產品',
+  '供應商管理以 ERP 全名為主並顯示旗下產品數');
+ check(await supplierRow.locator('.supplier-row-actions button').evaluateAll(buttons=>
+  buttons.length===2&&buttons.every(button=>button.getBoundingClientRect().height>=44)),
+  '供應商精簡列表保留兩個 44 CSS px 的操作入口');
  await page.locator('#supplierList [data-supplier-browse]').first().click();
  const supplierGroupLabel=await page.locator('#productList details.supplierGroup > summary').first().innerText();
  check(supplierGroupLabel.includes('虛構供應商')&&!supplierGroupLabel.includes('虛構供應商有限公司')&&
