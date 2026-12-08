@@ -334,6 +334,13 @@
  .settings-extras>summary::before{content:"▸";margin-inline-end:6px}.settings-extras[open]>summary::before{content:"▾"}
  .settings-extras-content{border-top:1px solid #e6edf2;padding:7px 0}
  .settings-extras-content h3{margin:2px 0 7px}.settings-extras-content button{min-height:44px}
+ #globalSearchInput::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
+ #panel-search #closeGlobalSearch,#panel-search #clearGlobalSearch,#customer360 button{min-height:44px}
+ .customer-section-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px 0}
+ .customer-section-tabs button{padding-inline:4px}.customer-section-tabs button[aria-selected=true]{background:#1c527b;color:white;border-color:#1c527b}
+ #customer360 .customer360-block{padding:8px 9px;margin-top:6px}
+ #customer360 .customer-info-list{padding:0 5px;background:transparent}
+ #customer360 .customer-info-row{padding:5px 0}
  .global-search{padding:8px 10px!important;background:#fff}
  .global-search .quick-quote-line{margin-bottom:6px}
  .global-search-filters{display:grid;grid-template-columns:repeat(6,minmax(44px,1fr));gap:4px;overflow:auto;margin:6px 0}
@@ -634,7 +641,7 @@
 <button type="button" id="backToTop" aria-label="回到頁面最上方" title="回到最上方" hidden><span aria-hidden="true">↑</span> 回頂端</button>
 <!-- 舊版 Service Worker 相容註記：r73-fixes.js 只作識別，不載入舊功能。 -->
 <script src="./quote-vector-pdf.js?v=20261130-price-unit-20261118-ttf-margin-20261112-quote-letterhead-v3" defer></script>
-<script src="./simple-core.js?v=20261208-audit11-opt-quick3-compat2-timeline1-private1-cloud-home4-20261204-cell-fix-20261130-price-unit-20261112-push-content-20261112-letterhead-v3-20261028-calendar-backup" defer></script>
+<script src="./simple-core.js?v=20261208-audit12-opt-quick3-compat2-timeline1-private1-cloud-home4-20261204-cell-fix-20261130-price-unit-20261112-push-content-20261112-letterhead-v3-20261028-calendar-backup" defer></script>
 <script type="module" src="./owner-prices.mjs?v=20261022"></script>
 <script type="module" src="./calendar-ics-ui.mjs?v=20261208-audit7"></script>
 <script type="module" src="./calendar-google-sync-ui.mjs?v=20261208-audit7"></script>
@@ -650,7 +657,7 @@
  new MutationObserver(compactPushStatus).observe(pushStatus,{childList:true,characterData:true,subtree:true});
  compactPushStatus();
 </script>
-<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-audit11-settings').catch(()=>{}))}</script>
+<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-audit11-customer').catch(()=>{}))}</script>
 </body></html>
 
 

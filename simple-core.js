@@ -90,7 +90,7 @@ function readonlySection(title,entries){
 }
 function listContext(){
  if(recordView)return {mode:'detail',...recordView};
- if(currentTab==='customers'&&!$('customer360').hidden)return {mode:'customer',name:customer360Name};
+ if(currentTab==='customers'&&!$('customer360').hidden)return {mode:'customer',name:customer360Name,section:$('customer360Content').querySelector('[aria-selected=true]')?.dataset.customerSection,scroll:window.scrollY};
  return {mode:'list',tab:currentTab,scroll:window.scrollY||0};
 }
 function showRecord(kind,key,push=true){
@@ -197,7 +197,7 @@ function goBackView(){
  if(editorFromRecord){finishRecordEdit();return}
  const prior=recordTrail.pop();
  if(prior?.mode==='detail'){showRecord(prior.kind,prior.key,false);return}
- if(prior?.mode==='customer'){const remaining=recordTrail.slice();openTab('customers');recordTrail=remaining;showCustomer360(prior.name);updateFloatingBack();return}
+ if(prior?.mode==='customer'){const remaining=recordTrail.slice();openTab('customers');recordTrail=remaining;showCustomer360(prior.name,prior.section);window.scrollTo({top:prior.scroll||0,behavior:'instant'});updateFloatingBack();return}
  if(prior?.mode==='list'){const remaining=recordTrail.slice();openTab(prior.tab);recordTrail=remaining;window.scrollTo({top:prior.scroll||0,behavior:'instant'});updateFloatingBack();return}
  if(currentTab==='customers'&&!$('customer360').hidden){openTab('customers');return}
  if(recordView){openTab(RECORD_TABS[recordView.kind]);return}
@@ -875,7 +875,7 @@ function customerTimeline({quotes=[],projects=[],todos=[]}){
  ].filter(x=>x.id!=null&&/^\d{4}-\d{2}-\d{2}$/.test(x.date));
  return events.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30);
 }
-function showCustomer360(name){
+function showCustomer360(name,section='basic'){
  const customer=customerByName(name);if(!customer)return;
  customer360Name=customer.name;rememberQuick('customer',customer.name,customer);
  const related=relatedCustomer(customer);
@@ -911,7 +911,22 @@ function showCustomer360(name){
  const todos=block('待辦行事曆',related.todos.slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))),t=>
   '<div class="customer360-entry"><strong>'+esc(t.text||'未命名待辦')+'</strong><div class="sub">'+esc(t.date||'未指定日期')+'　'+esc(t.time||'')+'　'+(t.done?'已完成':'待處理')+'</div><button type="button" class="secondary" data-customer-todo="'+esc(t.id)+'">查看待辦</button></div>','尚無客戶相關待辦');
  const timelineHtml=block('往來時間軸（最近 30 筆有日期資料）',timeline,x=>'<div class="customer360-entry"><small>'+esc(x.date+'｜'+x.label)+'</small><button type="button" class="secondary" data-customer-'+x.target+'="'+esc(x.id)+'">'+esc(x.title)+'</button></div>','尚無有日期的往來資料');
- $('customer360Content').innerHTML='<div class="customer360-badges">'+metrics.map(x=>'<span class="pill">'+esc(x[0])+' '+x[1]+' 筆</span>').join('')+'</div>'+customerInfoHtml+timelineHtml+customerPriceList+quotes+projects+todos;
+ const content=$('customer360Content'),sections=[['basic','基本資料',customerInfoHtml],['products','產品',customerPriceList],['records','紀錄',timelineHtml+quotes+projects+todos]];
+ content.innerHTML='<div class="customer-section-tabs" role="tablist" aria-label="客戶資料分類">'+sections.map(([key,label])=>
+  '<button class="secondary" type="button" role="tab" id="customer-section-'+key+'" aria-controls="customer-pane-'+key+'" data-customer-section="'+key+'">'+label+'</button>').join('')+
+  '</div><div class="customer360-badges">'+metrics.map(x=>'<span class="pill">'+esc(x[0])+' '+x[1]+' 筆</span>').join('')+'</div>'+
+  sections.map(([key,,html])=>'<div id="customer-pane-'+key+'" role="tabpanel" aria-labelledby="customer-section-'+key+'" tabindex="0" hidden>'+html+'</div>').join('');
+ const tabs=Array.from(content.querySelectorAll('[data-customer-section]'));
+ const select=key=>{for(const tab of tabs){const selected=tab.dataset.customerSection===key;tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;$(tab.getAttribute('aria-controls')).hidden=!selected;}};
+ select(sections.some(([key])=>key===section)?section:'basic');
+ for(const [index,tab] of tabs.entries()){
+  tab.onclick=()=>select(tab.dataset.customerSection);
+  tab.onkeydown=e=>{
+   const next=({ArrowLeft:(index+tabs.length-1)%tabs.length,ArrowRight:(index+1)%tabs.length,Home:0,End:tabs.length-1})[e.key];
+   if(next===undefined)return;
+   e.preventDefault();select(tabs[next].dataset.customerSection);tabs[next].focus();
+  };
+ }
  $('customerListCard').hidden=true;
  $('customer360').hidden=false;
  $('customer360').scrollIntoView({block:'start'});
