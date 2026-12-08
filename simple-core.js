@@ -297,10 +297,10 @@ function renderQuotes(){renderQuoteDraftButtons();const q=norm(field('quoteSearc
 function quotePriceLabel(item){
  return window.honbinQuotePriceLabel?.(item)??String(item.price??'');
 }
-function addItem(x={}){const node=document.createElement('div');node.className='items';node.innerHTML='<div class="grid"><div><label>品名</label><input class="it-name"></div><div><label>型號</label><input class="it-model"></div><div><label>規格</label><input class="it-spec"></div><div><label>數量</label><input class="it-qty" type="number" min="0.01" step="any" value="1"></div><div><label>單價（未稅）</label><input class="it-price" type="number" min="0" step="any"></div><div><label>計價單位</label><input class="it-unit" placeholder="例：捲、公斤（可從規格帶入）"></div><div><label>最低訂購量 MOQ</label><input class="it-moq"></div></div><div class="actions"><button type="button" class="weak removeItem">移除此品項</button></div>';const v={name:x.name||'',model:x.model||'',spec:x.spec||'',qty:x.qty??1,price:x.price??'',unit:x.unit??'',moq:x.moq||''};Object.entries(v).forEach(([key,val])=>node.querySelector('.it-'+key).value=val);node.querySelector('.removeItem').onclick=()=>{if($('quoteItems').children.length<=1){alert('至少保留一個品項');return}node.remove();quoteEditorDirty=true;saveQuoteLocalDraft()};$('quoteItems').appendChild(node)}
+function addItem(x={}){const node=document.createElement('div');node.className='items';node.innerHTML='<div class="grid"><div><label>品名</label><input class="it-name"></div><div><label>型號</label><input class="it-model"></div><div><label>單價（未稅）</label><input class="it-price" inputmode="decimal" type="number" min="0" step="any"></div><div><label>計價單位</label><input class="it-unit" placeholder="例：捲、公斤"></div><div><label>數量</label><input class="it-qty" inputmode="decimal" type="number" min="0.01" step="any" value="1"></div><div><label>最低訂購量 MOQ</label><input class="it-moq"></div><div><label>規格</label><input class="it-spec"></div></div><div class="actions"><button type="button" class="weak removeItem">移除此品項</button></div>';const v={name:x.name||'',model:x.model||'',spec:x.spec||'',qty:x.qty??1,price:x.price??'',unit:x.unit??'',moq:x.moq||''};Object.entries(v).forEach(([key,val])=>node.querySelector('.it-'+key).value=val);node.querySelector('.removeItem').onclick=()=>{if($('quoteItems').children.length<=1){alert('至少保留一個品項');return}node.remove();quoteEditorDirty=true;saveQuoteLocalDraft()};$('quoteItems').appendChild(node)}
 function collectItems(){return [...$('quoteItems').children].map(el=>({name:el.querySelector('.it-name').value.trim(),model:el.querySelector('.it-model').value.trim(),spec:el.querySelector('.it-spec').value.trim(),qty:Number(el.querySelector('.it-qty').value||1),price:el.querySelector('.it-price').value.trim(),unit:el.querySelector('.it-unit').value.trim(),moq:el.querySelector('.it-moq').value.trim()}))}
 function editQuote(id){quoteEditorDirty=false;quoteDraftInUse=false;quoteEditorIdentity=quoteDraftIdentity;$('quoteLocalDraftStatus').textContent='';const found=id==null?null:getQuotes().find(x=>String(x.id)===String(id));editQuoteId=found?.id??null;quoteEditBaseline=found?JSON.stringify(found):null;QUOTE_FIELDS.forEach(k=>$(k).value=found?.fields?.[k]??defaults[k]??'');if(!found){$('qdNo').value=nextQuoteNo();$('qdDate').value=localDate();$('qdCustomer').value='';}
- $('quoteItems').replaceChildren();(found?.items?.length?found.items:[{}]).forEach(addItem);$('quoteEditorTitle').textContent=found?'編輯正式報價':'新增正式報價';$('quoteEditor').hidden=false;$('quotePreview').hidden=true;$('quoteEditor').scrollIntoView({block:'start',behavior:'smooth'})}
+ $('quoteItems').replaceChildren();(found?.items?.length?found.items:[{}]).forEach(addItem);$('quoteEditorTitle').textContent=found?'編輯正式報價':'新增正式報價';$('quoteAdvanced').open=false;$('quickQuoteBack').hidden=false;$('quoteEditor').hidden=false;$('quotePreview').hidden=true;$('quoteEditor').scrollIntoView({block:'start',behavior:'smooth'})}
 function copyViewedQuote(){
  if(recordView?.kind!=='quote')return;
  const source=getQuotes().find(q=>String(q.id)===recordView.key);
@@ -1250,7 +1250,7 @@ function startQuick(kind,context={}){
 function finishQuick(){
  if(!quickSession)return;
  const {previous,kind,id,timer}=quickSession;clearTimeout(timer);if(kind==='quote')saveQuoteLocalDraft();
- quickSession=null;document.documentElement.classList.remove('crm-quick-mode');$('quoteAdvanced').open=true;
+ quickSession=null;document.documentElement.classList.remove('crm-quick-mode');$('quoteAdvanced').open=false;
  if(kind!=='quote')cloudPost('HONBIN_QUICK_CANCEL',{id});
  $('panel-cloud').classList.remove('quick-entry-host');$('panel-quotes').classList.remove('quick-quote');
  $('quickBridgeCancel').hidden=true;$('quickBridgeStatus').hidden=true;$('quickQuoteBack').hidden=true;$('quickQuoteDraft').hidden=true;
@@ -1267,7 +1267,7 @@ for(const btn of document.querySelectorAll('[data-cloud-setting]'))btn.onclick=(
 };
 
 $('quickBridgeCancel').onclick=finishQuick;
-$('quickQuoteBack').onclick=()=>{saveQuoteLocalDraft();finishQuick();};
+$('quickQuoteBack').onclick=()=>{if(quickSession?.kind==='quote'){saveQuoteLocalDraft();finishQuick();return;}$('cancelQuote').click();};
 $('quickQuoteDraft').onclick=()=>{quoteEditorDirty=true;saveQuoteLocalDraft();};
 $('homeNavigate').onclick=()=>quickSession?finishQuick():openTab('home');
 $('homeSettings').onclick=()=>{if(quickSession)finishQuick();openTab('settings');};$('homeNotifications').onclick=()=>{if(quickSession)finishQuick();openHomeView('notifications');};
