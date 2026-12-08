@@ -1164,7 +1164,7 @@ function finishQuick(){
  else if(previous.record)showRecord(previous.record.kind,previous.record.key,false);
  requestAnimationFrame(()=>window.scrollTo(0,previous.scroll||0));
 }
-function openHomeView(tab){openTab('cloud');cloudPost('HONBIN_HOME_OPEN_VIEW',{tab});}
+function openHomeView(tab,metric=''){openTab('cloud');cloudPost('HONBIN_HOME_OPEN_VIEW',{tab,metric});}
 $('settingsGoBackups').onclick=()=>openTab('backup');
 for(const btn of document.querySelectorAll('[data-cloud-setting]'))btn.onclick=()=>{
  openTab('cloud');cloudPost('HONBIN_CLOUD_SETTINGS_SECTION',{section:btn.dataset.cloudSetting});
@@ -1177,8 +1177,8 @@ $('homeNavigate').onclick=()=>quickSession?finishQuick():openTab('home');
 $('homeSettings').onclick=()=>{if(quickSession)finishQuick();openTab('settings');};$('homeNotifications').onclick=()=>{if(quickSession)finishQuick();openHomeView('notifications');};
 for(const button of document.querySelectorAll('[data-quick-kind]'))button.onclick=()=>startQuick(button.dataset.quickKind);
 for(const button of document.querySelectorAll('[data-home-tab]'))button.onclick=()=>openTab(button.dataset.homeTab);
-for(const button of document.querySelectorAll('[data-home-view]'))button.onclick=()=>openHomeView(button.dataset.homeView);
-let searchOrigin=null,globalSearchMode='all',globalSearchTicket=0,globalSearchTimer=0,globalRows=[],searchRecordOpen=false;
+for(const button of document.querySelectorAll('[data-home-view]'))button.onclick=()=>openHomeView(button.dataset.homeView,button.dataset.homeMetric);
+let searchOrigin=null,searchRecordScroll=0,pendingSearchScroll=null,globalSearchMode='all',globalSearchTicket=0,globalSearchTimer=0,globalRows=[],searchRecordOpen=false;
 const resultLabels={customers:'客戶',products:'產品',notes:'記事',tasks:'任務',orders:'訂貨',quotes:'報價',suppliers:'供應商'};
 const localSearchKinds={customer:'customers',product:'products',note:'notes',quote:'quotes',supplier:'suppliers'};
 function useHomeSearch(){
@@ -1213,14 +1213,25 @@ function renderGlobalSearch(request=false){
  }
 }
 function openGlobalResult(item){
- searchRecordOpen=true;$('globalRecordBack').hidden=false;
+ searchRecordScroll=window.scrollY;searchRecordOpen=true;$('globalRecordBack').hidden=false;
  if(item.local){
   const row=quickSearchIndex().byId.get(item.local.id);
   if(!row){backToGlobalSearch();return;}
   if(row.kind==='customer'){openTab('customers');showCustomer360(row.key);}else showRecord(row.kind,row.key);
  }else{openTab('cloud');cloudPost('HONBIN_OPEN_GLOBAL_RECORD',{id:item.id,kind:item.kind,group:item.group});}
 }
-function backToGlobalSearch(){searchRecordOpen=false;$('globalRecordBack').hidden=true;openTab('search');renderGlobalSearch(true);}
+function backToGlobalSearch(){
+ searchRecordOpen=false;$('globalRecordBack').hidden=true;openTab('search');renderGlobalSearch(true);
+ const job={y:searchRecordScroll,ticket:globalSearchTicket};pendingSearchScroll=job;
+ requestAnimationFrame(()=>{if(currentTab==='search'&&pendingSearchScroll===job)window.scrollTo(0,job.y);});
+ setTimeout(()=>{if(pendingSearchScroll===job)pendingSearchScroll=null;},2000);
+}
+function restoreSearchAfterResults(ticket){
+ const job=pendingSearchScroll;if(!job||job.ticket!==ticket)return;
+ pendingSearchScroll=null;
+ requestAnimationFrame(()=>{if(currentTab==='search'&&ticket===globalSearchTicket)window.scrollTo(0,job.y);});
+}
+$('globalSearchInput').addEventListener('input',()=>{pendingSearchScroll=null;});
 $('globalRecordBack').onclick=backToGlobalSearch;
 $('closeGlobalSearch').onclick=()=>{searchRecordOpen=false;$('globalRecordBack').hidden=true;openTab(searchOrigin?.tab||'home');requestAnimationFrame(()=>window.scrollTo(0,searchOrigin?.scroll||0));};
 $('globalSearchInput').oninput=()=>{globalRows=[];renderGlobalSearch();clearTimeout(globalSearchTimer);globalSearchTimer=setTimeout(()=>renderGlobalSearch(true),160);};
@@ -1245,7 +1256,7 @@ window.addEventListener('message',event=>{
  if(data.type==='HONBIN_INVALIDATE_CLOUD_CACHE_VIEW'){globalSearchTicket++;globalRows=[];homeSummary=null;paintHomeSummary({});if(currentTab==='search')renderGlobalSearch();return;}
  if(data.type==='HONBIN_GLOBAL_CACHED_RESULTS'&&data.ticket===globalSearchTicket&&currentTab==='search'){
   globalRows=(Array.isArray(data.rows)?data.rows:[]).slice(0,45).filter(x=>x&&typeof x.title==='string'&&['notes','tasks','orders'].includes(x.kind));
-  renderGlobalSearch();
+  renderGlobalSearch();restoreSearchAfterResults(data.ticket);
   if(Number.isFinite(data.at)&&data.at>0)$('globalSearchStatus').textContent+=' 最後讀取：'+new Date(data.at).toLocaleString('zh-TW');
   return;
  }
