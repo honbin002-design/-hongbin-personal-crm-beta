@@ -108,6 +108,7 @@ const importantFeedback=[];
 function toast(msg,{important=false,source='local'}={}){
  const text=String(msg??'').trim().slice(0,1500);if(!text)return;
  if(important){
+  if(!$('crmFeedbackAlert')){window.alert(text);return;}
   if(!importantFeedback.some(x=>x.text===text&&x.source===source))importantFeedback.push({text,source});
   showImportantFeedback();return;
  }
@@ -115,10 +116,11 @@ function toast(msg,{important=false,source='local'}={}){
  toastTimer=setTimeout(()=>{n.style.display='none';n.textContent='';},3500);
 }
 function showImportantFeedback(){
- const current=importantFeedback[0],panel=$('crmFeedbackAlert');
+ const current=importantFeedback[0],panel=$('crmFeedbackAlert');if(!panel)return;
  $('crmFeedbackText').textContent=current?.text||'';panel.hidden=!current;
 }
-$('crmFeedbackConfirm').onclick=()=>{importantFeedback.shift();showImportantFeedback();};
+const feedbackConfirm=$('crmFeedbackConfirm');
+if(feedbackConfirm)feedbackConfirm.onclick=()=>{importantFeedback.shift();showImportantFeedback();};
 window.honbinWorkspaceFeedback=(source,kind,message)=>{
  if(source!==$('cloudWorkspace').contentWindow||!['clear','routine','important'].includes(kind))return false;
  if(kind==='clear'){for(let i=importantFeedback.length-1;i>=0;i--)if(importantFeedback[i].source==='workspace')importantFeedback.splice(i,1);showImportantFeedback();return true;}
