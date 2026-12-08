@@ -116,7 +116,15 @@ for(const id of ['googleCalendarAutoEnable','googleCalendarAutoPause','googleCal
  assert(html.includes('id="'+id+'"'));
 assert.match(code,/document\.visibilityState!=='visible'/,'only sync while app is visible');
 assert.match(code,/setInterval\(\(\)=>void runAutoSync\(\),AUTO_INTERVAL\)/);
-assert.match(code,/visibilitychange[\s\S]*?runAutoSync\(\{foreground:true\}\)/,'foreground entry bypasses the periodic timer');
+assert.match(code,/document\.addEventListener\('visibilitychange',calendarVisibilityChanged\)/);
+const onVisibility=code.match(/function calendarVisibilityChanged\(\)\{([\s\S]*?)\n\}/);
+assert.ok(onVisibility,'the bound handler controls resumed foreground sync');
+for(const [visibilityState,suspended,foreground] of [['visible',false,true],['hidden',false,false],['visible',true,false]]){
+ const calls=[];
+ const handler=new Function('document','calendarPageSuspended','syncCalendarTimers','runAutoSync',onVisibility[1]);
+ handler({visibilityState},suspended,()=>calls.push('timers'),option=>calls.push(option));
+ assert.deepEqual(calls,foreground?['timers',{foreground:true}]:['timers']);
+}
 assert.match(code,/plan\.conflicts\.length\|\|plan\.operations\.length>AUTO_MAX_WRITES/);
 assert.match(code,/automatic&&!autoSessionReady\(\)/);
 assert.match(code,/if\(automatic\)payload\.id=await automaticEventId\(todo\.id\)/);

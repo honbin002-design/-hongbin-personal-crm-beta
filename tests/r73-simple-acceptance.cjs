@@ -20,20 +20,22 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  await ctx.route('**/*',r=>new URL(r.request().url()).origin==='http://127.0.0.1:8765'?r.continue():r.abort());
  const page=await ctx.newPage(),errors=[],dialogs=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>{dialogs.push(d.message());d.accept()});
  await page.addInitScript(data=>{if(sessionStorage.getItem('__r73_skip_fixtures_after_reset')==='1')return;for(const [k,v] of Object.entries(data))if(localStorage.getItem(k)===null)localStorage.setItem(k,JSON.stringify(v))},fixtures);
+ const openBackup=async()=>{await page.locator('#homeSettings').click();await page.locator('#settingsGoBackups').click();await page.locator('#panel-backup').waitFor();};
  await page.goto(base,{waitUntil:'load'});await page.waitForFunction(()=>!!window.fixtureLocal);await page.waitForSelector('#quoteList [data-quote]',{state:'attached'});
- check(await page.locator('.nav button').count()===10,'主選單提供獨立設定頁');
+ assert.deepEqual(await page.locator('#primaryNav button[data-tab]').evaluateAll(els=>els.map(el=>el.dataset.tab)),['cloud','projects','notes','calendar','quotes','customers','suppliers','products']);
+ check(await page.locator('#primaryNav button').count()===9&&await page.locator('#inventoryComingSoon').isDisabled()&&await page.locator('#homeSettings').isVisible(),'指定八個主選單順序、未開放庫存及單一右上設定');
  check(await page.locator('header.head h1').innerText()==='鴻繽科技 CRM' &&
   await page.locator('header.head .muted,header.head .test').count()===0,
   '僅保留鴻繽科技 CRM 主標題，撤除功能介紹與多餘標籤');
  check(await page.locator('header.head').evaluate(el=>el.getBoundingClientRect().height<65),
   'iPhone 主標題高度壓縮至 65px 以下，增加內容可用空間');
- check(await page.locator('.nav').evaluate(el=>{const r=el.getBoundingClientRect();return r.height<115&&getComputedStyle(el).gridTemplateColumns.split(' ').length===5}),
-  'iPhone 十個功能入口分成兩排，不留孤立的第四排');
+ check(await page.locator('.nav').evaluate(el=>{const rows=new Map();for(const child of el.buttons||el.querySelectorAll('button')){const b=child.getBoundingClientRect();if(b.height<44)return false;const y=Math.round(b.top);rows.set(y,(rows.get(y)||0)+1)}return el.getBoundingClientRect().height<115&&[...rows.values()].join(',')==='5,4'}),
+  'iPhone 功能入口分成兩排，不留孤立的一列');
  check(await page.locator('#panel-home').isVisible()&&await page.locator('#panel-home [data-quick-kind]').count()===4&&await page.locator('#cloudWorkspace').count()===1,'首頁有四個快速表單，雲端工作區仍只一份');
  await page.locator('[data-tab="cloud"]').click();
  check(await page.locator('#panel-cloud').isVisible()&&
   (await page.locator('#cloudWorkspace').getAttribute('src'))===(await page.locator('#cloudWorkspace').getAttribute('data-src')) && /^\/honbin-crm-auth-test\/workspace-v2\.html\?embedded=1&v=/i.test(await page.locator('#cloudWorkspace').getAttribute('src')),
-  '雲端記事任務在 CRM 第九頁載入，保留原本八頁');
+  '雲端記事從主選單第一個入口載入，保留其餘功能');
  check(await page.locator('#panel-cloud #pushHostButton').count()===0&&
   await page.locator('#panel-settings #pushHostButton').count()===1&&await page.locator('#pushHostButton').isHidden(),
   '手機通知只在設定，不占雲端日常頁首');
@@ -124,7 +126,7 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
 
  check(await page.locator('#backToTop').isHidden(),'頁面最上方時回頂端按鈕不遮擋操作');
  for(const tab of ['quotes','customers','calendar','projects','suppliers','products','notes','backup']){
-   await page.locator('[data-tab="'+tab+'"]').click();
+   if(tab==='backup')await openBackup();else await page.locator('#primaryNav [data-tab="'+tab+'"]').click();
    await page.evaluate(tab=>{const spacer=document.createElement('div');spacer.dataset.scrollTest='1';spacer.style.height='1700px';document.getElementById('panel-'+tab).appendChild(spacer)},tab);
    await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
    await page.waitForFunction(()=>!document.getElementById('backToTop').hidden,{timeout:5000});
@@ -144,6 +146,7 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  await page.locator('#recordDetailEdit').click();
  check(await page.locator('#qdCustomer').inputValue()==='測試甲公司','明確點編輯後才能修改報價');
 
+ await page.locator('#quoteAdvanced summary').click();
  await page.locator('#qdNo').focus();
  await page.locator('#qdNo').press('Enter');
  check(await page.evaluate(()=>document.activeElement.id==='qdDate'),'報價單按 Enter 跳下一欄');
@@ -389,7 +392,9 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  check(await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_crm_master_r70')).customers.some(x=>x.name==='R74虛構新客戶')),'主資料沿用原本儲存位置');
 
  await page.locator('[data-customer="測試甲公司"]').click();
+ await page.locator('#customer-section-records').click();
  check((await page.locator('#customer360Content').innerText()).includes('QTEST-001'),'既有報價自動彙整到客戶完整資料');
+ await page.locator('#customer-section-products').click();
  check(!(await page.locator('#customer360Content').innerText()).includes('既有產品')&&
   (await page.locator('#customer360Content').innerText()).includes('ERP 客戶使用產品及售價'),
   '客戶詳細資料僅顯示 ERP 使用產品與售價，不再顯示重複的舊使用產品');
@@ -398,12 +403,14 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  check(await page.locator('#customer360Content .customer360-block h3').allTextContents().then(h=>h.filter(t=>t.includes('使用產品')).length===1)&&
   await page.locator('#addCustomerProduct').count()===0,
   '客戶頁只保留單一 ERP 使用產品區塊，取消重複新增按鈕');
+ await page.locator('#customer-section-records').click();
  check((await page.locator('#customer360Content').innerText()).includes('舊ID專案'),'使用客戶 ID 的舊專案也能顯示在客戶資料');
 
  check(await page.locator('#customerListCard').isHidden(),'查看完整資料時，其他客戶清單不再留在上方');
  check(await page.locator('#customer360').isVisible(),'選定客戶的完整資料單獨顯示');
  check((await page.locator('#customer360Title').innerText())==='測試甲公司','客戶標題只顯示公司名稱，不會與頁面名稱擠在一起');
  check(await page.locator('#closeCustomer360').evaluate(el=>getComputedStyle(el).whiteSpace==='nowrap'&&el.getBoundingClientRect().width>=70),'iPhone 關閉按鈕維持橫向完整文字');
+ await page.locator('#customer-section-basic').click();
  const infoKeys=await page.locator('#customer360Content .customer-info-key').allTextContents();
  check(infoKeys.includes('聯絡人')&&infoKeys.includes('公司電話'),'聯絡人和公司電話分列顯示，避免擠成單行');
  check(await page.locator('#customer360Content .customer-info-row').count()>=2,'客戶聯絡資訊每項各自呈現');
@@ -415,7 +422,9 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  check(await page.locator('#customerListCard').isVisible(),'按關閉後可回到客戶清單');
 
 
- await page.locator('button[data-tab="settings"]').click();
+ await page.locator('#homeSettings').click();
+ await page.locator('#settingsCalendarExport > summary').click();
+ await page.locator('#settingsCalendarGoogle > summary').click();
  check(await page.locator('#googleCalendarSync').isVisible()&&await page.locator('#iphoneCalendarExport').isVisible(),'授權同步與匯出集中設定頁');
  await page.locator('button[data-tab="calendar"]').click();
  check(await page.locator('#googleCalendarSync').isHidden()&&await page.locator('#iphoneCalendarExport').isHidden(),'月曆頁沒有授權設定');
@@ -579,7 +588,10 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  check(await page.locator('#productList').isVisible(),'產品浮動回上頁返回原清單');
  await page.locator('button[data-tab="customers"]').click();
  await page.locator('[data-customer="測試甲公司"]').click();
- const overview=await page.locator('#customer360Content').innerText();
+ await page.locator('#customer-section-records').click();
+ const overviewRecords=await page.locator('#customer-pane-records').innerText();
+ await page.locator('#customer-section-products').click();
+ const overview=overviewRecords+' '+await page.locator('#customer-pane-products').innerText();
  check(['QTEST-001','R74測試專案','R74行事曆事項','ERP 客戶使用產品及售價'].every(t=>overview.includes(t))&&
   !overview.includes('R73客戶使用產品'),
   '客戶完整資料只顯示 ERP 使用產品區塊，報價／專案／待辦仍正常顯示');
@@ -647,14 +659,14 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
   '無標題隨手記可直接保存，供備份還原驗證');
  await page.locator('#floatingGoBack').click();
 
- await page.locator('button[data-tab="backup"]').click();
+ await openBackup();
  const dlPromise=page.waitForEvent('download');await page.locator('#downloadBackup').click();const download=await dlPromise;
  check(download.suggestedFilename().endsWith('.json'),'可從 iPhone 下載 JSON 備份');
  const jsonBackupPath=await download.path();
  await page.evaluate(async()=>{const x=JSON.parse(window.fixtureLocal.raw('hongbin_personal_crm_v3'));x.todos=[];await window.fixtureLocal.write('hongbin_personal_crm_v3',JSON.stringify(x));await window.fixtureLocal.write('hongbin_crm_quick_notes_r73','[]')});
  await page.locator('#restoreFile').setInputFiles(jsonBackupPath);
  await Promise.all([page.waitForEvent('load',{timeout:15000}),page.locator('#restoreBackup').click()]);
- await page.locator('button[data-tab="backup"]').click();
+ await openBackup();
  const restoredTodos=await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_personal_crm_v3')||'{}').todos||[]);
  check(restoredTodos.some(x=>x.text==='R74行事曆事項'),'還原備份可恢復待辦資料；訊息：'+dialogs.slice(-3).join('｜'));
  check(await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_crm_quick_notes_r73')).some(n=>n.content==='備份還原與清除驗收筆記')),
@@ -667,13 +679,13 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  const r50={version:3,app:'鴻繽科技 CRM',schema:'R50',data:{customers:[{id:501,name:'舊版R50客戶'}],projects:[],todos:[],contacts:[],commands:[],quotes:[],visits:[]}};
  await page.locator('#restoreFile').setInputFiles({name:'legacy-R50.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(r50))});
  await Promise.all([page.waitForEvent('load',{timeout:15000}),page.locator('#restoreBackup').click()]);
- await page.locator('button[data-tab="backup"]').click();
+ await openBackup();
  check(await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_personal_crm_v3')).customers.some(x=>x.name==='舊版R50客戶')),'R50 舊備份可還原原始 CRM');
  check(await page.evaluate(()=>window.fixtureLocal.raw('hongbin_crm_master_r70'))===oldMaster,'R50 還原不覆蓋較新客戶主資料');
  const r70={version:4,app:'鴻繽科技 CRM',schema:'R70',data:{customers:[{id:701,name:'舊版R70客戶'}],projects:[],todos:[],contacts:[],commands:[],quotes:[],visits:[]},masterData:{customers:[{name:'舊版R70客戶',contact:'測試'}],products:[],suppliers:[]},cards:[],settings:{test:true}};
  await page.locator('#restoreFile').setInputFiles({name:'legacy-R70.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(r70))});
  await Promise.all([page.waitForEvent('load',{timeout:15000}),page.locator('#restoreBackup').click()]);
- await page.locator('button[data-tab="backup"]').click();
+ await openBackup();
  check(await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_crm_master_r70')).customers.some(x=>x.name==='舊版R70客戶')),'R70 舊完整備份可還原客戶主資料');
  check(await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_personal_crm_v3')).customers.some(x=>x.name==='舊版R70客戶')),'R70 舊完整備份可還原 CRM');
  const intact=await page.evaluate(()=>window.fixtureLocal.raw('hongbin_personal_crm_v3'));
@@ -693,6 +705,7 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
   customerPrices:[{customerName:'舊版R70客戶',supplierName:'虛構供應商有限公司',supplierShortName:'虛構供應商',supplierPartNo:'P-001',customerPartNo:'H-001',productName:'虛構膠材',price:1234.5,unit:'KG'}],
   report:{sourceConflicts:[]}
  };
+ await page.locator('#backupImportAdvanced > summary').click();
  await page.locator('#erpImportFile').setInputFiles({name:'invalid-file.json',mimeType:'application/json',buffer:Buffer.from('{"format":"unknown"}')});
  await page.locator('#erpPreviewImport').click();
  await page.waitForFunction(text=>document.querySelector('#erpImportStatus')?.textContent.includes(text),"驗證失敗");
@@ -746,7 +759,8 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
   (await page.locator('#supplierList').innerText()).includes('旗下產品：1 款'),
   '供應商管理以 ERP 名稱為主並顯示旗下產品數');
  await page.locator('#supplierList [data-supplier-browse]').first().click();
- check((await page.locator('#productList details.supplierGroup > summary').first().innerText()).includes('虛構供應商有限公司')&&
+ const supplierGroupLabel=await page.locator('#productList details.supplierGroup > summary').first().innerText();
+ check(supplierGroupLabel.includes('虛構供應商')&&!supplierGroupLabel.includes('虛構供應商有限公司')&&
   (await page.locator('#productList').innerText()).includes('虛構膠材'),
   '產品資料以供應商為第一層並展開其子產品');
  await page.locator('#productList .priceList summary').first().click();
@@ -755,6 +769,7 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
   '供應商產品下顯示對應客戶的獨立售價');
  await page.locator('[data-tab="customers"]').click();
  await page.locator('[data-customer="舊版R70客戶"]').click();
+ await page.locator('#customer-section-products').click();
  check((await page.locator('#customer360Content').innerText()).includes('ERP 客戶使用產品及售價')&&
   (await page.locator('#customer360Content').innerText()).includes('1,234.5')&&
   await page.locator('#customer360Content .customer360-block h3').allTextContents().then(h=>h.filter(t=>t.includes('使用產品')).length===1)&&
@@ -763,7 +778,8 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
 
 
  // Scoped erase regression uses disposable Playwright fixtures, never live iPhone data.
- await page.locator('[data-tab="backup"]').click();
+ await openBackup();
+ await page.locator('#backupResetAdvanced > summary').click();
  check(await page.locator('#resetCrmData').isDisabled(),'本機清除按鈕預設停用');
  await page.locator('#resetScope').selectOption('master');
  check((await page.locator('#resetPreview').innerText()).includes('保留報價'),'主資料清除清楚說明保留報價與待辦');
@@ -786,7 +802,8 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  check(await page.evaluate(([q,c])=>window.fixtureLocal.raw('hongbin_crm_formal_quotes_r73')===q&&
   window.fixtureLocal.raw('hongbin_personal_crm_v3')===c,[quoteSaved,crmSaved]),'主資料清除不會改動正式報價、專案及待辦');
  check(await page.evaluate(v=>window.fixtureLocal.raw('hongbin_crm_quick_notes_r73')===v,notesSaved),'只清除主資料不會刪除隨手記');
- await page.locator('[data-tab="backup"]').click();
+ await openBackup();
+ await page.locator('#backupResetAdvanced > summary').click();
  await page.locator('#resetScope').selectOption('all');
  check((await page.locator('#resetPreview').innerText()).includes('ERP JSON 無法恢復'),'全部清除警告 ERP 匯入無法恢復交易資料');
  await page.locator('#resetPhrase').fill('清除主資料');
