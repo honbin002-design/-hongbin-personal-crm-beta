@@ -107,7 +107,7 @@
 .yearNav select{width:auto;min-width:84px;flex:1 1 70px}
 .yearNav button{flex:0 0 auto}
 #calendarSwipeArea{touch-action:pan-y;user-select:none}
-#smartSuggestions{position:fixed;z-index:1000;background:#fff;border:1px solid #90aec6;box-shadow:0 7px 24px #09203540;border-radius:10px;max-height:232px;overflow:auto;padding:4px;min-width:180px}
+#smartSuggestions{position:fixed;z-index:1000;background:#fff;border:1px solid #90aec6;box-shadow:0 7px 24px #09203540;border-radius:10px;max-height:232px;overflow:auto;overscroll-behavior:contain;padding:4px;min-width:0}
 #smartSuggestions button{display:block;border:none;border-bottom:1px solid #e6edf3;border-radius:3px;text-align:left;background:#fff;color:#25445d;padding:12px 10px;width:100%;font-weight:500}
 #smartSuggestions button:active{background:#dfeefa}
 @media(max-width:640px){.nav{position:relative}.yearNav select{min-width:78px}.yearNav label{font-size:13px}}
@@ -691,7 +691,7 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
 </div>
 <!-- 舊版 Service Worker 相容註記：r73-fixes.js 只作識別，不載入舊功能。 -->
 <script src="./quote-vector-pdf.js?v=20261130-price-unit-20261118-ttf-margin-20261112-quote-letterhead-v3" defer></script>
-<script src="./simple-core.js?v=20261208-manualnote1" defer></script>
+<script src="./simple-core.js?v=20261208-visualinput1" defer></script>
 <script type="module" src="./owner-prices.mjs?v=20261208-ondemand1"></script>
 <script type="module" src="./calendar-ics-ui.mjs?v=20261208-audit7"></script>
 <script type="module" src="./calendar-google-sync-ui.mjs?v=20261208-mainmenu1"></script>
@@ -707,7 +707,7 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
  new MutationObserver(compactPushStatus).observe(pushStatus,{childList:true,characterData:true,subtree:true});
  compactPushStatus();
 </script>
-<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-mobilelabels1').catch(()=>{}))}</script>
+<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-visualinput1').catch(()=>{}))}</script>
 </body></html>
 
 

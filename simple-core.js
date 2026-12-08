@@ -1113,24 +1113,51 @@ function candidateValues(el){
  if(cls.contains('it-spec')||id==='pdSpec')return productEntries().map(p=>p.spec);
  return [];
 }
-let suggestionTarget=null;
-function hideCandidates(){$('smartSuggestions').hidden=true;$('smartSuggestions').replaceChildren();suggestionTarget=null}
+let suggestionTarget=null,suggestionFrame=0;
+function hideCandidates(){
+ if(suggestionFrame){cancelAnimationFrame(suggestionFrame);suggestionFrame=0;}
+ $('smartSuggestions').hidden=true;$('smartSuggestions').replaceChildren();suggestionTarget=null;
+}
+function positionCandidates(){
+ const field=suggestionTarget,box=$('smartSuggestions');
+ if(!field||!field.isConnected||!field.getClientRects().length){hideCandidates();return;}
+ const v=window.visualViewport,rect=field.getBoundingClientRect();
+ const top=v?.offsetTop||0,left=v?.offsetLeft||0;
+ const bottom=top+(v?.height||innerHeight),right=left+(v?.width||innerWidth);
+ const below=bottom-rect.bottom-9,above=rect.top-top-9;
+ if(rect.bottom<=top||rect.top>=bottom||rect.right<=left||rect.left>=right||Math.max(above,below)<44||right-left<64){
+  box.hidden=true;return;
+ }
+ box.hidden=false;
+ const width=Math.min(right-left-12,Math.max(rect.width,210));
+ box.style.width=width+'px';
+ box.style.left=Math.max(left+6,Math.min(rect.left,right-width-6))+'px';
+ const desired=Math.min(232,box.scrollHeight+2);
+ const down=below>=desired||below>=above;
+ box.style.maxHeight=Math.min(232,down?below:above)+'px';
+ box.style.top=(down?rect.bottom+3:rect.top-3-box.offsetHeight)+'px';
+}
+function queueCandidatePosition(){
+ if(!suggestionTarget||suggestionFrame)return;
+ suggestionFrame=requestAnimationFrame(()=>{suggestionFrame=0;if(suggestionTarget)positionCandidates();});
+}
+window.addEventListener('scroll',queueCandidatePosition,{passive:true});
+window.addEventListener('resize',queueCandidatePosition,{passive:true});
+window.visualViewport?.addEventListener('resize',queueCandidatePosition,{passive:true});
+window.visualViewport?.addEventListener('scroll',queueCandidatePosition,{passive:true});
 function showCandidates(el){
  const values=[...new Set(candidateValues(el).filter(Boolean).map(x=>String(x).trim()))];
  if(!values.length){hideCandidates();return}
  const typed=norm(el.value);
  const results=values.filter(v=>!typed||norm(v).includes(typed)).sort((a,b)=>(norm(a).startsWith(typed)?0:1)-(norm(b).startsWith(typed)?0:1)||a.localeCompare(b,'zh-Hant')).slice(0,8);
  if(!results.length){hideCandidates();return}
- const rect=el.getBoundingClientRect(),box=$('smartSuggestions'),spaceBelow=innerHeight-rect.bottom;
- box.style.left=Math.max(6,Math.min(rect.left,innerWidth-Math.max(rect.width,190)-6))+'px';
- box.style.width=Math.min(innerWidth-12,Math.max(rect.width,210))+'px';
- box.style.top=(spaceBelow>180?Math.min(innerHeight-240,rect.bottom+3):Math.max(4,rect.top-Math.min(240,results.length*47+8)))+'px';
+ const box=$('smartSuggestions');
  box.replaceChildren(...results.map(v=>{const b=document.createElement('button');b.type='button';b.role='option';b.textContent=v;b.addEventListener('pointerdown',e=>e.preventDefault());b.onclick=()=>{
     el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));
 
     hideCandidates();el.focus()
   };return b}));
- box.hidden=false;suggestionTarget=el;
+ suggestionTarget=el;positionCandidates();
 }
 $('quoteItems').addEventListener('change',e=>completeQuoteProduct(e.target));
 document.addEventListener('focusin',e=>{if(e.target.matches('input')&&!e.target.matches('[type=date],[type=time],[type=number],[type=file]'))showCandidates(e.target)});
