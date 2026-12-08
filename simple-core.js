@@ -791,9 +791,12 @@ async function saveSupplier(){
  $('supplierEditor').hidden=true;renderSuppliers();fillCustomerNames();toast('供應商已儲存');if(editorFromRecord?.kind==='supplier')finishRecordEdit(editSupplierIndex);
 }
 function formatErpPrice(v){return Number(v).toLocaleString('zh-TW',{maximumFractionDigits:2})}
+const productGroupCap=30,productVisibleCount=new Map();
+let lastProductSearch='';
 function renderProducts(){
- const expanded=new Set([...$('productList').querySelectorAll('.supplierGroup[open] > summary')].map(s=>s.textContent));
+ const expanded=new Set([...$('productList').querySelectorAll('.supplierGroup[open]')].map(node=>node.dataset.supplierGroup));
  fillCustomerNames();const q=norm(field('productSearch')),m=getMaster(),prices=Array.isArray(m.customerPrices)?m.customerPrices:[];
+ if(q!==lastProductSearch){lastProductSearch=q;productVisibleCount.clear();}
  const priceLookup=new Map(),supplierNames=new Set(m.suppliers.map(s=>norm(supplierName(s))));
  for(const price of prices){const key=norm(price.supplierShortName)+'|'+norm(price.supplierPartNo);
   if(!priceLookup.has(key))priceLookup.set(key,[]);priceLookup.get(key).push(price)}
@@ -806,8 +809,8 @@ function renderProducts(){
  });
  const sorted=[...groups.entries()].sort((a,b)=>a[0]==='待核對（舊產品）'?1:b[0]==='待核對（舊產品）'?-1:a[0].localeCompare(b[0],'zh-Hant'));
  $('productList').innerHTML=sorted.length?sorted.map(([supplier,items])=>
-  '<details class="supplierGroup" '+(q||sorted.length<=2||expanded.has(supplier+'（'+items.length+' 款產品）')?'open':'')+'><summary>'+esc(supplier)+'（'+items.length+' 款產品）</summary>'+
-  items.map(({p,i,pricing})=>'<div class="listItem"><div class="listTitle">'+esc(productName(p))+
+  '<details class="supplierGroup" data-supplier-group="'+esc(supplier)+'" '+(q||sorted.length<=2||expanded.has(supplier)?'open':'')+'><summary>'+esc(supplier)+'（'+items.length+' 款產品）</summary>'+
+  items.slice(0,productVisibleCount.get(supplier)||productGroupCap).map(({p,i,pricing})=>'<div class="listItem"><div class="listTitle">'+esc(productName(p))+
    ' <span class="pill">'+esc(productModel(p)||'無型號')+'</span></div>'+
    '<div class="sub">單位：'+esc(p.unit||'—')+'　｜　包裝／規格：'+esc(p.spec||'—')+'</div>'+
    (p.fromConfirmedCustomerMapping?'<div class="sub">由已確認客戶品項對照補全</div>':'')+
@@ -819,6 +822,8 @@ function renderProducts(){
      '　｜　售價：'+esc(formatErpPrice(x.price))+'／'+esc(x.unit||'單位')+'</div>').join('')+'</details>':
      productCustomer(p)?'<div class="sub">使用客戶：'+esc(productCustomer(p))+'</div>':'')+
    '<button type="button" class="secondary" data-product="'+i+'">查看資料</button></div>').join('')+
+  (items.length>(productVisibleCount.get(supplier)||productGroupCap)
+    ?'<button type="button" class="secondary product-more" data-product-more="'+esc(supplier)+'">再顯示 '+Math.min(productGroupCap,items.length-(productVisibleCount.get(supplier)||productGroupCap))+' 款｜共 '+items.length+' 款</button>':'')+
   '</details>').join(''):htmlListEmpty('尚無符合的產品');
 }
 function editProduct(index,customer){
@@ -1102,7 +1107,14 @@ $('projectSearch').addEventListener('input',renderProjects);$('newProject').oncl
 $('supplierSearch').oninput=renderSuppliers;$('newSupplier').onclick=()=>editSupplier(null);$('supplierList').onclick=e=>{const b=e.target.closest('[data-supplier-browse]');if(b){
  const item=getMaster().suppliers[Number(b.dataset.supplierBrowse)];if(item){const origin=listContext();$('productSearch').value=supplierName(item);openTab('products');recordTrail.push(origin);updateFloatingBack()}return}
  const edit=e.target.closest('[data-supplier]');if(edit)showRecord('supplier',edit.dataset.supplier)};$('saveSupplier').onclick=saveSupplier;$('cancelSupplier').onclick=()=>{if(editorFromRecord?.kind==='supplier')finishRecordEdit();else $('supplierEditor').hidden=true};
-$('productSearch').oninput=renderProducts;$('newProduct').onclick=()=>editProduct(null);$('productList').onclick=e=>{const b=e.target.closest('[data-product]');if(b)showRecord('product',b.dataset.product)};$('saveProduct').onclick=saveProduct;$('cancelProduct').onclick=()=>{if(editorFromRecord?.kind==='product')finishRecordEdit();else $('productEditor').hidden=true};
+$('productSearch').oninput=renderProducts;$('newProduct').onclick=()=>editProduct(null);$('productList').onclick=e=>{
+ const next=e.target.closest('[data-product-more]');
+ if(next){const key=next.dataset.productMore;const current=productVisibleCount.get(key)||productGroupCap;
+  productVisibleCount.set(key,current+productGroupCap);renderProducts();
+  const group=[...$('productList').querySelectorAll('.supplierGroup')].find(node=>node.dataset.supplierGroup===key);
+  group?.querySelectorAll('[data-product]')[current]?.focus({preventScroll:true});return;}
+ const b=e.target.closest('[data-product]');if(b)showRecord('product',b.dataset.product);
+};$('saveProduct').onclick=saveProduct;$('cancelProduct').onclick=()=>{if(editorFromRecord?.kind==='product')finishRecordEdit();else $('productEditor').hidden=true};
 $('noteSearch').oninput=renderNotes;
 $('newNote').onclick=()=>editNote(null);
 $('noteTrash').onclick=()=>{showQuickNoteTrash=!showQuickNoteTrash;$('noteSearch').value='';renderNotes();};
