@@ -328,8 +328,8 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
  #phoneNotificationSettings #pushHostButton{min-height:44px}
 }
 @media screen{
- .app-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
- .app-heading>div{display:flex;gap:5px}.app-heading button{min-height:44px;padding:5px 8px;font-size:.84rem}
+ .app-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 6px}
+ .app-heading>div{display:flex;flex-wrap:wrap;gap:5px;max-width:100%;margin-inline-start:auto}.app-heading button{min-height:44px;padding:5px 8px;font-size:.84rem;white-space:nowrap}
  .head h1{font-size:clamp(17px,4.4vw,23px);margin:0}
  #panel-home{background:white;border-radius:10px;padding:8px 10px}
  .home-dashboard h2{font-size:1rem;margin:6px 0}
@@ -348,10 +348,11 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
  #customer360 .customer360-block{padding:8px 9px;margin-top:6px}
  #customer360 .customer-info-list{padding:0 5px;background:transparent}
  #customer360 .customer-info-row{padding:5px 0}
- .global-search{padding:8px 10px!important;background:#fff}
+ .global-search{padding:8px 10px!important;background:#fff;container:crm-search/inline-size}
  .global-search .quick-quote-line{margin-bottom:6px}
- .global-search-filters{display:grid;grid-template-columns:repeat(6,minmax(44px,1fr));gap:4px;overflow:auto;margin:6px 0}
- .global-search-filters button{font-size:.83rem;min-height:44px;padding:3px;white-space:nowrap}
+ .global-search-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));font-size:.83rem;gap:4px;margin:6px 0}
+ @container crm-search (min-width:14em){.global-search-filters{grid-template-columns:repeat(6,minmax(0,1fr))}}
+ .global-search-filters button{font-size:inherit;min-height:44px;padding:3px;overflow-wrap:anywhere}
  .global-search-filters button[aria-pressed=false]{background:#e7eefb;color:#163f77}
  #globalSearchResults h3{margin:6px 0 2px;font-size:.9rem}
  #globalSearchResults button{display:block;width:100%;min-height:44px;text-align:left;border-radius:5px;background:white;color:#193d63;border-bottom:1px solid #e4eaf0;overflow-wrap:anywhere}
@@ -706,7 +707,7 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
  new MutationObserver(compactPushStatus).observe(pushStatus,{childList:true,characterData:true,subtree:true});
  compactPushStatus();
 </script>
-<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-audit12-regularquote1').catch(()=>{}))}</script>
+<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-mobilelabels1').catch(()=>{}))}</script>
 </body></html>
 
 
