@@ -10,7 +10,7 @@ assert.match(simple,/if\(calendarBackupKey\(key\)\|\|/,'restore validates calend
 assert.match(simple,/honbin_calendar_auto_foreground_v1:.*localStorage\.removeItem\(key\)/,'restored backup requires a new review before automatic writes');
 const backupMatch=simple.match(/const calendarBackupKey=[\s\S]*?\nfunction validShape\(/);
 assert.ok(backupMatch);
-const backupFactory=new Function('env',`const {localStorage,downloadBlob,Blob,localDate,toast,alert}=env;
+const backupFactory=new Function('env',`const {localStorage,downloadBlob,Blob,localDate,toast,alert,idb,deviceKeys}=env;
  ${backupMatch[0].replace(/\nfunction validShape\($/,'')}
  return backup;`);
 const saved={hongbin_personal_crm_v3:'{"todos":[]}',
@@ -18,7 +18,7 @@ const saved={hongbin_personal_crm_v3:'{"todos":[]}',
  'honbin_calendar_google_links_v1:u:owned':'{"t":{"eventId":"e","localFingerprint":"a","remoteFingerprint":"b"}}',
  'honbin_calendar_auto_foreground_v1:u:owned':'enabled'};
 let archive;
-backupFactory({localStorage:{...saved,getItem(k){return this[k]}},Blob,
+await backupFactory({idb:{snapshot:async()=>({records:{honbin_personal_crm_v3:saved.honbin_personal_crm_v3}})},deviceKeys:new Set(['honbin_personal_crm_v3']),localStorage:{...saved,getItem(k){return this[k]}},Blob,
  downloadBlob(blob){archive=blob},localDate:()=>'',toast(){},alert(msg){throw Error(msg)}})();
 const backupData=JSON.parse(await archive.text()).data;
 assert.equal(backupData['honbin_calendar_google_links_v1:u:owned'],saved['honbin_calendar_google_links_v1:u:owned']);
@@ -93,7 +93,7 @@ assert.match(code,/If-Match/);
 assert.match(code,/GOOGLE_VERSION_CHANGED_PREVIEW_AGAIN/);
 assert.match(code,/state\.token=''/);
 assert.match(code,/storeLinks\(links\)/);
-assert.match(code,/localStorage\.setItem\(CRM_KEY/,'CRM only after confirmation');
+assert.match(code,/await window\.honbinLocalCalendarData\.save\(crm\)/,'IndexedDB save only after confirmation');
 assert.match(code,/localStorage\.setItem\(key,JSON\.stringify\(links\)\)/);
 assert.doesNotMatch(code,/localStorage\.setItem\([^\n]*token/,'never persist Google OAuth token');
 assert.doesNotMatch(code,/method:'DELETE'/,'no Google Calendar deletion');

@@ -17,9 +17,10 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
 (async()=>{
  browser=await webkit.launch({headless:true});
  const ctx=await browser.newContext({...devices['iPhone 13'],acceptDownloads:true,serviceWorkers:'block'});
+ await ctx.route('**/*',r=>new URL(r.request().url()).origin==='http://127.0.0.1:8765'?r.continue():r.abort());
  const page=await ctx.newPage(),errors=[],dialogs=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>{dialogs.push(d.message());d.accept()});
  await page.addInitScript(data=>{if(sessionStorage.getItem('__r73_skip_fixtures_after_reset')==='1')return;for(const [k,v] of Object.entries(data))if(localStorage.getItem(k)===null)localStorage.setItem(k,JSON.stringify(v))},fixtures);
- await page.goto(base,{waitUntil:'load'});await page.waitForSelector('#quoteList [data-quote]',{state:'attached'});
+ await page.goto(base,{waitUntil:'load'});await page.waitForFunction(()=>!!window.fixtureLocal);await page.waitForSelector('#quoteList [data-quote]',{state:'attached'});
  check(await page.locator('.nav button').count()===10,'主選單提供獨立設定頁');
  check(await page.locator('header.head h1').innerText()==='鴻繽科技 CRM' &&
   await page.locator('header.head .muted,header.head .test').count()===0,
@@ -149,7 +150,8 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
 
  await page.locator('#qdNotes').fill('僅修改目前這張');
  await page.locator('#saveQuote').click();
- check((await page.evaluate(()=>JSON.parse(localStorage.getItem('hongbin_crm_formal_quotes_r73'))[0].fields.qdNotes))==='僅修改目前這張','正式報價可儲存修改');
+ await page.locator('#recordDetail:visible').waitFor();
+ check((await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_crm_formal_quotes_r73'))[0].fields.qdNotes))==='僅修改目前這張','正式報價可儲存修改');
  check(await page.locator('#recordDetail').isVisible(),'儲存正式報價後回唯讀詳情');
  await page.locator('#recordDetailEdit').click();
  await page.locator('#previewQuote').click();
@@ -239,6 +241,7 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  const printBrowser=await chromium.launch({headless:true,...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN,args:['--no-sandbox']}: {})});
  try{
   const printCtx=await printBrowser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+ await printCtx.route('**/*',r=>new URL(r.request().url()).origin==='http://127.0.0.1:8765'?r.continue():r.abort());
   const printPage=await printCtx.newPage();
   await printPage.addInitScript(data=>{for(const [k,v] of Object.entries(data))if(localStorage.getItem(k)===null)localStorage.setItem(k,JSON.stringify(v))},fixtures);
   await printPage.goto(base,{waitUntil:'load'});
@@ -263,10 +266,10 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
   const parsed=await PDFDocument.load(printed);
   check(parsed.getPageCount()===1,'實際儲存／列印單筆報價只產生一頁 A4，沒有空白第二頁');
   check(printed.length>10000,'實際列印 PDF 有有效內容');
-  await printPage.evaluate(()=>{
-   const arr=JSON.parse(localStorage.getItem('hongbin_crm_formal_quotes_r73'));
+  await printPage.evaluate(async()=>{
+   const arr=JSON.parse(window.fixtureLocal.raw('hongbin_crm_formal_quotes_r73'));
    arr[0].items=[...arr[0].items,...Array.from({length:4},(_,i)=>({name:'額外品項'+i,model:'TEST',spec:'1kg',qty:1,price:99,moq:'1'}))];
-   localStorage.setItem('hongbin_crm_formal_quotes_r73',JSON.stringify(arr));
+   await window.fixtureLocal.write('hongbin_crm_formal_quotes_r73',JSON.stringify(arr));
   });
   await printPage.emulateMedia({media:'screen'});
   await printPage.reload();
@@ -381,15 +384,16 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  await page.locator('button[data-tab="customers"]').click();
  check((await page.locator('#customerList').innerText()).includes('測試甲公司'),'舊客戶可讀取');
  await page.locator('#newCustomer').click();await page.locator('#cuName').fill('R74虛構新客戶');await page.locator('#cuContact').fill('陳測試');await page.locator('#saveCustomer').click();
+ await page.waitForFunction(()=>window.fixtureLocal?.idle());
  check(await page.locator('#customerList').innerText().then(t=>t.includes('R74虛構新客戶')),'新增客戶成功');
- check(await page.evaluate(()=>JSON.parse(localStorage.getItem('hongbin_crm_master_r70')).customers.some(x=>x.name==='R74虛構新客戶')),'主資料沿用原本儲存位置');
+ check(await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_crm_master_r70')).customers.some(x=>x.name==='R74虛構新客戶')),'主資料沿用原本儲存位置');
 
  await page.locator('[data-customer="測試甲公司"]').click();
  check((await page.locator('#customer360Content').innerText()).includes('QTEST-001'),'既有報價自動彙整到客戶完整資料');
  check(!(await page.locator('#customer360Content').innerText()).includes('既有產品')&&
   (await page.locator('#customer360Content').innerText()).includes('ERP 客戶使用產品及售價'),
   '客戶詳細資料僅顯示 ERP 使用產品與售價，不再顯示重複的舊使用產品');
- check(await page.evaluate(()=>JSON.parse(localStorage.getItem('hongbin_crm_master_r70')).products.some(p=>p.name==='既有產品')),
+ check(await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_crm_master_r70')).products.some(p=>p.name==='既有產品')),
   '隱藏舊使用產品區塊不會刪除原產品資料');
  check(await page.locator('#customer360Content .customer360-block h3').allTextContents().then(h=>h.filter(t=>t.includes('使用產品')).length===1)&&
   await page.locator('#addCustomerProduct').count()===0,
@@ -459,23 +463,25 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  await page.locator('#tText').fill('R74行事曆事項');
  await page.locator('#tCustomer').fill('測試甲公司');
  await page.locator('#saveTodo').click();
+ await page.waitForFunction(()=>window.fixtureLocal?.idle());
  check((await page.locator('#todoList').innerText()).includes('14:30'),'行事曆正確顯示時間');
  check(await page.locator('#todoList .task .todo-time').filter({hasText:'14:30'}).first().evaluate(el=>{
    const cs=getComputedStyle(el),name=el.closest('.todo-task-main').querySelector('.listTitle');
    return el.textContent==='時間：14:30'&&parseFloat(cs.fontSize)>=17&&
      Number(cs.fontWeight)>=700&&el.getBoundingClientRect().bottom<name.getBoundingClientRect().top;
  }),'待辦時間獨立顯示且文字較大、加粗，與事項分行排列');
- check(await page.evaluate(()=>JSON.parse(localStorage.getItem('hongbin_personal_crm_v3')).todos.some(x=>x.text==='R74行事曆事項'&&x.time==='14:30')),'待辦時間持久保存');
+ check(await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_personal_crm_v3')).todos.some(x=>x.text==='R74行事曆事項'&&x.time==='14:30')),'待辦時間持久保存');
  check((await page.locator('#todoList').innerText()).includes('R74行事曆事項'),'待辦儲存並顯示在選定日期');
  check((await page.locator('#todoList').innerText()).includes('14:30'),'待辦時間頁面不需要備份即可查看');
  await page.locator('#todoList .listTitle[data-todo]').first().click();
  check(await page.locator('#recordDetail').isVisible()&&await page.locator('#todoEditor').isHidden(),'點待辦標題只進唯讀檢視');
- check(!await page.evaluate(()=>JSON.parse(localStorage.getItem('hongbin_personal_crm_v3')).todos.find(x=>x.text==='R74行事曆事項').done),'點標題不改完成狀態');
+ check(!await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_personal_crm_v3')).todos.find(x=>x.text==='R74行事曆事項').done),'點標題不改完成狀態');
  await page.locator('#recordDetailEdit').click();
  await page.locator('#tDone').check();
  await page.locator('#saveTodo').click();
+ await page.waitForFunction(()=>window.fixtureLocal?.idle());
  await page.locator('#recordDetailBack').click();
- check(await page.evaluate(()=>JSON.parse(localStorage.getItem('hongbin_personal_crm_v3')).todos.some(x=>x.text==='R74行事曆事項'&&x.done)),'待辦完成狀態持久保存');
+ check(await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_personal_crm_v3')).todos.some(x=>x.text==='R74行事曆事項'&&x.done)),'待辦完成狀態持久保存');
  await page.locator('#todoList [data-todo]').first().click();
  check(await page.locator('#recordDetail').isVisible()&&await page.locator('#todoEditor').isHidden(),'待辦查看為獨立唯讀資料');
  await page.locator('#floatingGoBack').click();
@@ -494,6 +500,7 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  await page.locator('#projectSearch').fill('');
 
  await page.locator('#newProject').click();await page.locator('#pName').fill('R74測試專案');await page.locator('#pCustomer').fill('測試甲公司');await page.locator('#pProgress').selectOption('送樣中');await page.locator('#pNote').fill('第一筆追蹤紀錄');await page.locator('#saveProject').click();
+ await page.waitForFunction(()=>window.fixtureLocal?.idle());
  check((await page.locator('#projectList').innerText()).includes('R74測試專案'),'新專案儲存成功');
  await page.locator('#projectList [data-project]').first().click();
  check((await page.locator('#recordDetailBody').innerText()).includes('第一筆追蹤紀錄'),'唯讀專案詳情保留歷史追蹤');
@@ -502,17 +509,18 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  await page.locator('#pStage').selectOption('暫停');
  await page.locator('#pNote').fill('');
  await page.locator('#saveProject').click();
+ await page.waitForFunction(()=>window.fixtureLocal?.idle());
  check(await page.locator('#recordDetail').isVisible(),'儲存專案回唯讀詳情');
  const histItems=await page.locator('#recordDetailBody .detail-entry').count();
  check(histItems>=2&&(await page.locator('#recordDetailBody').innerText()).includes('暫停'),'專案階段異動即使沒有備註仍保留歷史');
 
  // 日期顯示要以台灣時間呈現，不改既有 ISO 追蹤記錄的儲存值；以下以實際畫面驗證。
- await page.evaluate(()=>{
-  const key='hongbin_crm_simple_project_history_r74',hist=JSON.parse(localStorage.getItem(key));
+ await page.evaluate(async()=>{
+  const key='hongbin_crm_simple_project_history_r74',hist=JSON.parse(window.fixtureLocal.raw(key));
   const entries=Object.values(hist).find(a=>Array.isArray(a)&&a.some(x=>x.note==='第一筆追蹤紀錄'));
   if(!entries)throw new Error('歷史測試紀錄不存在');
   entries.find(x=>x.note==='第一筆追蹤紀錄').date='2026-10-19T01:15:23.123Z';
-  localStorage.setItem(key,JSON.stringify(hist));
+  await window.fixtureLocal.write(key,JSON.stringify(hist));
  });
  await page.locator('#recordDetailBack').click();
  await page.locator('#projectList [data-project]').first().click();
@@ -520,7 +528,7 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
   !(await page.locator('#recordDetailBody').innerText()).includes('2026-10-19T01:15:23.123Z'),
   '唯讀歷史追蹤仍顯示清楚台灣日期時間');
  check(await page.evaluate(()=>{
-  const hist=JSON.parse(localStorage.getItem('hongbin_crm_simple_project_history_r74'));
+  const hist=JSON.parse(window.fixtureLocal.raw('hongbin_crm_simple_project_history_r74'));
   return Object.values(hist).some(a=>Array.isArray(a)&&a.some(x=>x.date==='2026-10-19T01:15:23.123Z'));
  }),'只格式化顯示，原始追蹤時間與歷史紀錄內容不被修改');
 
@@ -530,8 +538,9 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  await page.locator('#suName').fill('R73測試供應商');
  await page.locator('#suContact').fill('陳測試');
  await page.locator('#saveSupplier').click();
+ await page.waitForFunction(()=>window.fixtureLocal?.idle());
  check((await page.locator('#supplierList').innerText()).includes('R73測試供應商'),'新增供應商成功');
- check(await page.evaluate(()=>JSON.parse(localStorage.getItem('hongbin_crm_master_r70')).suppliers.some(x=>x.name==='R73測試供應商')),'供應商存進既有主資料且不覆蓋客戶');
+ check(await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_crm_master_r70')).suppliers.some(x=>x.name==='R73測試供應商')),'供應商存進既有主資料且不覆蓋客戶');
  await page.locator('#supplierList [data-supplier]').first().click();
  check(await page.locator('#recordDetail').isVisible()&&await page.locator('#supplierEditor').isHidden()&&
   (await page.locator('#recordDetailBody').innerText()).includes('R73測試供應商'),'供應商點查看只顯示唯讀資料');
@@ -554,8 +563,9 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  await page.locator('#pdCustomer').fill('測試甲公司');
  await page.locator('#pdSpec').fill('1kg');
  await page.locator('#saveProduct').click();
+ await page.waitForFunction(()=>window.fixtureLocal?.idle());
  check((await page.locator('#productList').innerText()).includes('R73客戶使用產品'),'新產品可以新增並在產品資料查詢');
- check(await page.evaluate(()=>JSON.parse(localStorage.getItem('hongbin_crm_master_r70')).products.some(x=>x.name==='R73客戶使用產品'&&x.customerName==='測試甲公司')),'客戶使用產品關聯儲存成功');
+ check(await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_crm_master_r70')).products.some(x=>x.name==='R73客戶使用產品'&&x.customerName==='測試甲公司')),'客戶使用產品關聯儲存成功');
  await page.locator('#productList [data-product]').first().click();
  check(await page.locator('#recordDetail').isVisible()&&await page.locator('#productEditor').isHidden()&&
   (await page.locator('#recordDetailBody').innerText()).includes('品號／型號'),'產品查看不跳到頁面最下方編輯');
@@ -588,15 +598,17 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  check(await page.locator('#noteEditor').isVisible()&&await page.locator('#noteListCard').isHidden()&&
    await page.locator('#floatingGoBack').isVisible(),'新增隨手記為獨立輸入畫面，浮動返回可見');
  await page.locator('#saveNote').click();
- check(await page.evaluate(()=>localStorage.getItem('hongbin_crm_quick_notes_r73')===null),
+ await page.waitForFunction(()=>window.fixtureLocal?.idle());
+ check(await page.evaluate(()=>window.fixtureLocal.raw('hongbin_crm_quick_notes_r73')===null),
   '沒有內容不會誤存空白隨手記');
  await page.locator('#noteTitle').fill('拜訪提醒');
  await page.locator('#noteContent').fill('聯絡樣品進度\n記得回電');
  await page.locator('#saveNote').click();
+ await page.waitForFunction(()=>window.fixtureLocal?.idle());
  check(await page.locator('#recordDetail').isVisible()&&
    (await page.locator('#recordDetailBody').innerText()).includes('記得回電')&&
    await page.locator('#recordDetailDelete').isVisible(),'儲存隨手記後進唯讀詳情，內容保留換行');
- const originalNote=await page.evaluate(()=>JSON.parse(localStorage.getItem('hongbin_crm_quick_notes_r73'))[0]);
+ const originalNote=await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_crm_quick_notes_r73'))[0]);
  check(originalNote.title==='拜訪提醒'&&originalNote.content==='聯絡樣品進度\n記得回電'&&
    /^\d{4}-\d\d-\d\dT/.test(originalNote.createdAt),'隨手記本機保存完整內容及建立時間');
  await page.locator('#floatingGoBack').click();
@@ -612,23 +624,26 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  await page.locator('#recordDetailEdit').click();
  await page.locator('#noteContent').fill('臨時修改但要取消');
  await page.locator('#cancelNote').click();
- check(await page.evaluate(()=>JSON.parse(localStorage.getItem('hongbin_crm_quick_notes_r73'))[0].content==='聯絡樣品進度\n記得回電'),
+ check(await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_crm_quick_notes_r73'))[0].content==='聯絡樣品進度\n記得回電'),
   '取消編輯不覆寫原隨手記');
  await page.locator('#recordDetailEdit').click();
  await page.locator('#noteContent').fill('拜訪完成\n明日再跟進');
  await page.locator('#saveNote').click();
- const updatedNote=await page.evaluate(()=>JSON.parse(localStorage.getItem('hongbin_crm_quick_notes_r73'))[0]);
+ await page.waitForFunction(()=>window.fixtureLocal?.idle());
+ const updatedNote=await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_crm_quick_notes_r73'))[0]);
  check(updatedNote.id===originalNote.id&&updatedNote.createdAt===originalNote.createdAt&&
   updatedNote.content.includes('明日再跟進'),'編輯原隨手記保留 ID 與建立時間，不重複新增');
  check(await page.locator('#recordDetail').isVisible()&&await page.locator('#noteEditor').isHidden(),
   '編輯儲存後返回唯讀詳細資料');
  await page.locator('#recordDetailDelete').click();
- check(await page.evaluate(id=>{const rows=JSON.parse(localStorage.getItem('hongbin_crm_quick_notes_r73'));return rows.length===1&&rows[0].id===id&&Boolean(rows[0].deletedAt)},originalNote.id),
+ await page.waitForFunction(()=>window.fixtureLocal?.idle());
+ check(await page.evaluate(id=>{const rows=JSON.parse(window.fixtureLocal.raw('hongbin_crm_quick_notes_r73'));return rows.length===1&&rows[0].id===id&&Boolean(rows[0].deletedAt)},originalNote.id),
   '刪除隨手記須經確認並只將目前筆記移到回收筒');
  await page.locator('#newNote').click();
  await page.locator('#noteContent').fill('備份還原與清除驗收筆記');
  await page.locator('#saveNote').click();
- check(await page.evaluate(()=>JSON.parse(localStorage.getItem('hongbin_crm_quick_notes_r73')).filter(n=>!n.deletedAt).length===1),
+ await page.waitForFunction(()=>window.fixtureLocal?.idle());
+ check(await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_crm_quick_notes_r73')).filter(n=>!n.deletedAt).length===1),
   '無標題隨手記可直接保存，供備份還原驗證');
  await page.locator('#floatingGoBack').click();
 
@@ -636,36 +651,36 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  const dlPromise=page.waitForEvent('download');await page.locator('#downloadBackup').click();const download=await dlPromise;
  check(download.suggestedFilename().endsWith('.json'),'可從 iPhone 下載 JSON 備份');
  const jsonBackupPath=await download.path();
- await page.evaluate(()=>{const x=JSON.parse(localStorage.getItem('hongbin_personal_crm_v3'));x.todos=[];localStorage.setItem('hongbin_personal_crm_v3',JSON.stringify(x));localStorage.setItem('hongbin_crm_quick_notes_r73','[]')});
+ await page.evaluate(async()=>{const x=JSON.parse(window.fixtureLocal.raw('hongbin_personal_crm_v3'));x.todos=[];await window.fixtureLocal.write('hongbin_personal_crm_v3',JSON.stringify(x));await window.fixtureLocal.write('hongbin_crm_quick_notes_r73','[]')});
  await page.locator('#restoreFile').setInputFiles(jsonBackupPath);
  await Promise.all([page.waitForEvent('load',{timeout:15000}),page.locator('#restoreBackup').click()]);
  await page.locator('button[data-tab="backup"]').click();
- const restoredTodos=await page.evaluate(()=>JSON.parse(localStorage.getItem('hongbin_personal_crm_v3')||'{}').todos||[]);
+ const restoredTodos=await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_personal_crm_v3')||'{}').todos||[]);
  check(restoredTodos.some(x=>x.text==='R74行事曆事項'),'還原備份可恢復待辦資料；訊息：'+dialogs.slice(-3).join('｜'));
- check(await page.evaluate(()=>JSON.parse(localStorage.getItem('hongbin_crm_quick_notes_r73')).some(n=>n.content==='備份還原與清除驗收筆記')),
+ check(await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_crm_quick_notes_r73')).some(n=>n.content==='備份還原與清除驗收筆記')),
   '備份 JSON 包含隨手記，還原能恢復標題與內容');
 
 
- check(await page.evaluate(()=>JSON.parse(localStorage.getItem('hongbin_personal_crm_v3')).commands[0].task==='舊指令'),'未顯示的舊資料仍保留');
+ check(await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_personal_crm_v3')).commands[0].task==='舊指令'),'未顯示的舊資料仍保留');
  // Import older R50 backup without deleting the separate modern master-data key.
- const oldMaster=await page.evaluate(()=>localStorage.getItem('hongbin_crm_master_r70'));
+ const oldMaster=await page.evaluate(()=>window.fixtureLocal.raw('hongbin_crm_master_r70'));
  const r50={version:3,app:'鴻繽科技 CRM',schema:'R50',data:{customers:[{id:501,name:'舊版R50客戶'}],projects:[],todos:[],contacts:[],commands:[],quotes:[],visits:[]}};
  await page.locator('#restoreFile').setInputFiles({name:'legacy-R50.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(r50))});
  await Promise.all([page.waitForEvent('load',{timeout:15000}),page.locator('#restoreBackup').click()]);
  await page.locator('button[data-tab="backup"]').click();
- check(await page.evaluate(()=>JSON.parse(localStorage.getItem('hongbin_personal_crm_v3')).customers.some(x=>x.name==='舊版R50客戶')),'R50 舊備份可還原原始 CRM');
- check(await page.evaluate(()=>localStorage.getItem('hongbin_crm_master_r70'))===oldMaster,'R50 還原不覆蓋較新客戶主資料');
+ check(await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_personal_crm_v3')).customers.some(x=>x.name==='舊版R50客戶')),'R50 舊備份可還原原始 CRM');
+ check(await page.evaluate(()=>window.fixtureLocal.raw('hongbin_crm_master_r70'))===oldMaster,'R50 還原不覆蓋較新客戶主資料');
  const r70={version:4,app:'鴻繽科技 CRM',schema:'R70',data:{customers:[{id:701,name:'舊版R70客戶'}],projects:[],todos:[],contacts:[],commands:[],quotes:[],visits:[]},masterData:{customers:[{name:'舊版R70客戶',contact:'測試'}],products:[],suppliers:[]},cards:[],settings:{test:true}};
  await page.locator('#restoreFile').setInputFiles({name:'legacy-R70.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(r70))});
  await Promise.all([page.waitForEvent('load',{timeout:15000}),page.locator('#restoreBackup').click()]);
  await page.locator('button[data-tab="backup"]').click();
- check(await page.evaluate(()=>JSON.parse(localStorage.getItem('hongbin_crm_master_r70')).customers.some(x=>x.name==='舊版R70客戶')),'R70 舊完整備份可還原客戶主資料');
- check(await page.evaluate(()=>JSON.parse(localStorage.getItem('hongbin_personal_crm_v3')).customers.some(x=>x.name==='舊版R70客戶')),'R70 舊完整備份可還原 CRM');
- const intact=await page.evaluate(()=>localStorage.getItem('hongbin_personal_crm_v3'));
+ check(await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_crm_master_r70')).customers.some(x=>x.name==='舊版R70客戶')),'R70 舊完整備份可還原客戶主資料');
+ check(await page.evaluate(()=>JSON.parse(window.fixtureLocal.raw('hongbin_personal_crm_v3')).customers.some(x=>x.name==='舊版R70客戶')),'R70 舊完整備份可還原 CRM');
+ const intact=await page.evaluate(()=>window.fixtureLocal.raw('hongbin_personal_crm_v3'));
  const broken={version:4,app:'鴻繽科技 CRM',schema:'R70',data:{customers:'無效陣列'},masterData:{customers:[],products:[],suppliers:[]}};
  await page.locator('#restoreFile').setInputFiles({name:'invalid-R70.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(broken))});
  await page.locator('#restoreBackup').click();
- check(await page.evaluate(()=>localStorage.getItem('hongbin_personal_crm_v3'))===intact,'拒絕資料結構錯誤的備份，不覆蓋現有資料');
+ check(await page.evaluate(()=>window.fixtureLocal.raw('hongbin_personal_crm_v3'))===intact,'拒絕資料結構錯誤的備份，不覆蓋現有資料');
 
 
  // Private ERP import uses ONLY synthetic fixtures in GitHub tests. Real customer prices remain local to the user's iPhone.
@@ -702,27 +717,29 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
    (await page.locator('#erpImportStatus').innerText()).includes('禁止匯入共用主資料'),
    '供應商採購價替代欄位不得進入共用主資料：'+label);
  }
- const beforeErp=await page.evaluate(()=>localStorage.getItem('hongbin_crm_master_r70'));
+ const beforeErp=await page.evaluate(()=>window.fixtureLocal.raw('hongbin_crm_master_r70'));
  await page.locator('#erpImportFile').setInputFiles({name:'erp-synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(erpFixture))});
  await page.locator('#erpPreviewImport').click();
  await page.waitForFunction(text=>document.querySelector('#erpImportStatus')?.textContent.includes(text),"供應商：1 筆");
  check((await page.locator('#erpImportStatus').innerText()).includes('供應商：1 筆')&&await page.locator('#erpApplyImport').isEnabled(),
   '匯入檔通過格式及關聯驗證後顯示預覽筆數');
- check(await page.evaluate(()=>localStorage.getItem('hongbin_crm_master_r70'))===beforeErp,
+ check(await page.evaluate(()=>window.fixtureLocal.raw('hongbin_crm_master_r70'))===beforeErp,
   '預覽動作不會覆寫既有客戶、供應商及產品資料');
  await page.locator('#erpApplyImport').click();
- check(await page.evaluate(()=>localStorage.getItem('hongbin_crm_master_r70'))===beforeErp,
+ await page.waitForFunction(()=>window.fixtureLocal?.idle());
+ check(await page.evaluate(()=>window.fixtureLocal.raw('hongbin_crm_master_r70'))===beforeErp,
   '沒有確認備份時不可匯入');
  await page.locator('#erpBackupConfirmed').check();
  await page.locator('#erpApplyImport').click();
+ await page.waitForFunction(()=>window.fixtureLocal?.idle());
  check(await page.evaluate(()=>{
-  const m=JSON.parse(localStorage.getItem('hongbin_crm_master_r70'));
+  const m=JSON.parse(window.fixtureLocal.raw('hongbin_crm_master_r70'));
   return m.suppliers.length===1&&m.suppliers[0].name==='虛構供應商有限公司'&&
     m.products.some(p=>p.model==='P-001')&&m.customerPrices.length===1&&m.customerPrices[0].price===1234.5;
  }), '確認後在本機建立供應商、產品及每客戶獨立售價');
- check(await page.evaluate(v=>localStorage.getItem('hongbin_crm_erp_master_before_import_v1')===v,beforeErp),
+ check(await page.evaluate(v=>window.fixtureLocal.raw('hongbin_crm_erp_master_before_import_v1')===v,beforeErp),
   '第一次匯入前自動保留本機原主資料檢查點');
- check(await page.evaluate(()=>Array.isArray(JSON.parse(localStorage.getItem('hongbin_crm_formal_quotes_r73')))),
+ check(await page.evaluate(()=>Array.isArray(JSON.parse(window.fixtureLocal.raw('hongbin_crm_formal_quotes_r73')))),
   'ERP 主資料匯入不修改已驗收的報價陣列');
  await page.locator('[data-tab="suppliers"]').click();
  check((await page.locator('#supplierList').innerText()).includes('虛構供應商有限公司')&&
@@ -759,15 +776,16 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
   localStorage.setItem('hongbin_erp_other_project','do-not-delete');
   sessionStorage.setItem('__r73_skip_fixtures_after_reset','1');
  });
- const notesSaved=await page.evaluate(()=>localStorage.getItem('hongbin_crm_quick_notes_r73'));
- const quoteSaved=await page.evaluate(()=>localStorage.getItem('hongbin_crm_formal_quotes_r73'));
- const crmSaved=await page.evaluate(()=>localStorage.getItem('hongbin_personal_crm_v3'));
+ const notesSaved=await page.evaluate(()=>window.fixtureLocal.raw('hongbin_crm_quick_notes_r73'));
+ const quoteSaved=await page.evaluate(()=>window.fixtureLocal.raw('hongbin_crm_formal_quotes_r73'));
+ const crmSaved=await page.evaluate(()=>window.fixtureLocal.raw('hongbin_personal_crm_v3'));
  await Promise.all([page.waitForEvent('load',{timeout:15000}),page.locator('#resetCrmData').click()]);
- check(await page.evaluate(()=>localStorage.getItem('hongbin_crm_master_r70')===null&&
-  localStorage.getItem('hongbin_crm_erp_master_before_import_v1')===null),'只清除主資料會清除正式主檔及舊匯入快照');
- check(await page.evaluate(([q,c])=>localStorage.getItem('hongbin_crm_formal_quotes_r73')===q&&
-  localStorage.getItem('hongbin_personal_crm_v3')===c,[quoteSaved,crmSaved]),'主資料清除不會改動正式報價、專案及待辦');
- check(await page.evaluate(v=>localStorage.getItem('hongbin_crm_quick_notes_r73')===v,notesSaved),'只清除主資料不會刪除隨手記');
+ await page.waitForFunction(()=>!!window.fixtureLocal);
+ check(await page.evaluate(()=>window.fixtureLocal.raw('hongbin_crm_master_r70')===null&&
+  window.fixtureLocal.raw('hongbin_crm_erp_master_before_import_v1')===null),'只清除主資料會清除正式主檔及舊匯入快照');
+ check(await page.evaluate(([q,c])=>window.fixtureLocal.raw('hongbin_crm_formal_quotes_r73')===q&&
+  window.fixtureLocal.raw('hongbin_personal_crm_v3')===c,[quoteSaved,crmSaved]),'主資料清除不會改動正式報價、專案及待辦');
+ check(await page.evaluate(v=>window.fixtureLocal.raw('hongbin_crm_quick_notes_r73')===v,notesSaved),'只清除主資料不會刪除隨手記');
  await page.locator('[data-tab="backup"]').click();
  await page.locator('#resetScope').selectOption('all');
  check((await page.locator('#resetPreview').innerText()).includes('ERP JSON 無法恢復'),'全部清除警告 ERP 匯入無法恢復交易資料');
@@ -777,13 +795,14 @@ function check(c,m){assert(c,m);passed++;console.log('PASS: '+m)}
  await page.locator('#resetPhrase').fill('清除所有資料');
  check(await page.locator('#resetCrmData').isEnabled(),'備份、指定文字及範圍正確才能啟用全部清除');
  await Promise.all([page.waitForEvent('load',{timeout:15000}),page.locator('#resetCrmData').click()]);
+ await page.waitForFunction(()=>!!window.fixtureLocal);
  const erased=await page.evaluate(()=>({
   own:['hongbin_crm_master_r70','hongbin_personal_crm_v3','hongbin_crm_formal_quotes_r73',
    'hongbin_crm_project_progress_r72','hongbin_crm_simple_project_history_r74','hongbin_crm_quick_notes_r73',
    'hongbin_crm_cards_r70','hongbin_personal_crm_settings_v1',
-   'hongbin_crm_erp_master_before_import_v1'].every(k=>localStorage.getItem(k)===null),
-  other:localStorage.getItem('another_app_local_data'),
-  otherPrefixed:localStorage.getItem('hongbin_erp_other_project'),
+   'hongbin_crm_erp_master_before_import_v1'].every(k=>window.fixtureLocal.raw(k)===null),
+  other:window.fixtureLocal.raw('another_app_local_data'),
+  otherPrefixed:window.fixtureLocal.raw('hongbin_erp_other_project'),
   usable:!!document.getElementById('erpImportFile')
  }));
  check(erased.own,'全部清除只移除 CRM 已知的九個資料鍵，包含隨手記');

@@ -2,7 +2,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),asse
 const text=fs.readFileSync(path.join(__dirname,'../simple-core.js'),'utf8');
 const source=text.slice(text.indexOf(' const quickDataKeys='),text.indexOf(' let quickMode='));
 const keys={master:'master',crm:'crm',quotes:'quotes',notes:'notes'},m=new Map();let reads=0,parses=0,blocked=false;
-const context={KEYS:keys,JSON:{parse:n=>{parses++;return JSON.parse(n)}},localStorage:{getItem:key=>{reads++;if(blocked)throw Error('UNAVAILABLE');return m.get(key)??null}},
+const context={KEYS:keys,JSON:{parse:n=>{parses++;return JSON.parse(n)}},rawStore:key=>{reads++;if(blocked)throw Error('UNAVAILABLE');return m.get(key)??null},
  norm:v=>String(v??'').toLocaleLowerCase().trim().replace(/[\s　]+/g,''),
  quickKey:(kind,key)=>kind+':'+key,productName:p=>p.name,productModel:p=>p.model,productSupplier:p=>p.supplier,supplierName:p=>p.name,noteHeading:n=>n.title};
 vm.createContext(context);vm.runInContext(source+'; globalThis.openIndex=quickSearchIndex; globalThis.search=quickSearchResults;globalThis.token=quickToken;',context);
