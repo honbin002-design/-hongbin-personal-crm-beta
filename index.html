@@ -350,6 +350,12 @@
  #panel-quotes.quick-quote .quick-quote-primary,#panel-quotes.quick-quote .items .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
  #panel-quotes.quick-quote .items .grid>div:has(.it-spec){grid-column:1/-1}
  #panel-quotes.quick-quote .items{padding:4px 5px}
+ #panel-quotes.quick-quote .quick-quote-primary>div:first-child{grid-column:1/-1}
+ #panel-quotes.quick-quote #quoteLocalDraftStatus:empty{display:none}
+ #panel-quotes.quick-quote #quoteItems>.items:only-child>.actions{display:none}
+ #panel-quotes.quick-quote #quoteEditor>.actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ #panel-quotes.quick-quote #quoteEditor>.actions>button{padding-inline:4px;white-space:nowrap}
+ #panel-quotes.quick-quote #quoteAdvanced>summary{min-height:44px}
  #panel-quotes.quick-quote label{margin:3px 0 2px}
  #panel-quotes.quick-quote :is(button,input){min-height:44px}
  #quoteAdvanced summary{min-height:40px;align-content:center}
