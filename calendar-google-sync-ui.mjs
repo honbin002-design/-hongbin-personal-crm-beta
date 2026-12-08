@@ -117,7 +117,7 @@ function checkCalendarLoginGuide(){
  try{
   if(frame.contentDocument.getElementById('logout')?.disabled!==false)return;
   guide.hidden=true;syncCalendarTimers();
-  document.querySelector('[data-tab="settings"]')?.click();
+  document.getElementById('homeSettings')?.click();
   safeMessage('Google 帳號已登入。請按「連線 Google 日曆」繼續授權。');
  }catch{}
 }
@@ -602,7 +602,7 @@ $('googleCalendarAutoPause')?.addEventListener('click',()=>pauseAuto('已暫停�
 $('googleCalendarBackupNow')?.addEventListener('click',()=>$('downloadBackup')?.click());
 $('calendarLoginReturn')?.addEventListener('click',()=>{
  const guide=$('calendarLoginGuide');if(guide)guide.hidden=true;syncCalendarTimers();
- document.querySelector('[data-tab="settings"]')?.click();
+ document.getElementById('homeSettings')?.click();
  safeMessage('已回到日曆設定。請按「連線 Google 日曆」繼續授權。');
 });
 document.addEventListener('visibilitychange',calendarVisibilityChanged);

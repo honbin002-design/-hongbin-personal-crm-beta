@@ -408,20 +408,31 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
 }
 </style>
 <style>#ownerPricePanel>summary{min-height:44px;display:flex;align-items:center;gap:7px}#ownerPricePanel>summary::before{content:"›";font-size:1.25em}#ownerPricePanel[open]>summary::before{transform:rotate(90deg)}#ownerPriceLoadStatus:empty{display:none}</style>
+<style>
+#primaryNav{grid-template-columns:repeat(9,minmax(0,1fr))}
+#primaryNav>button{min-height:44px}
+#inventoryComingSoon{background:#edf1f5;color:#52657b;opacity:1;cursor:default;line-height:1.15}
+#inventoryComingSoon>small{display:block;font-size:.82em;font-weight:500}
+#backupReturnSettings{min-height:44px;margin-bottom:5px}
+@media(max-width:640px){
+ #primaryNav{grid-template-columns:repeat(20,minmax(0,1fr));column-gap:0;row-gap:4px}
+ #primaryNav>button{grid-column:span 4;margin-inline:2px}
+ #primaryNav>button:nth-child(n+6){grid-column:span 5}
+}
+</style>
 </head>
 <body><div class="app">
 <header class="head app-heading"><h1>鴻繽科技 CRM</h1><div><button id="homeNavigate" type="button" class="secondary" aria-label="CRM 首頁">首頁</button><button id="homeLocalQuick" type="button" class="secondary" aria-label="本機快搜與常用資料" aria-expanded="false" aria-controls="localQuickSearch">快搜</button><button id="homeNotifications" type="button" class="secondary" aria-label="通知">通知 <span id="homeUnread" hidden></span></button><button id="homeSettings" type="button" class="secondary" aria-label="設定">⚙</button></div></header>
-<nav class="nav" aria-label="主要功能">
-<button type="button" data-tab="cloud" class="cloudTab active" aria-label="雲端記事與任務">雲端工作區</button>
-<button type="button" data-tab="customers">客戶管理</button>
-<button type="button" data-tab="calendar">待辦日曆</button>
+<nav id="primaryNav" class="nav" aria-label="主要功能">
+<button type="button" data-tab="cloud" class="cloudTab">雲端記事</button>
 <button type="button" data-tab="projects">專案追蹤</button>
+<button type="button" data-tab="notes">隨手記</button>
+<button type="button" data-tab="calendar">待辦日曆</button>
+<button type="button" data-tab="quotes">報價單</button>
+<button type="button" data-tab="customers">客戶管理</button>
 <button type="button" data-tab="suppliers">供應商</button>
 <button type="button" data-tab="products">產品資料</button>
-<button type="button" data-tab="notes">隨手記</button>
-<button type="button" data-tab="backup">備份</button>
-<button type="button" data-tab="settings">設定</button>
-<button type="button" data-tab="quotes">報價單</button>
+<button type="button" id="inventoryComingSoon" disabled aria-label="庫存查詢（未開放）"><span>庫存查詢</span><small>（未開放）</small></button>
 </nav>
 <main>
 <details class="card" id="localQuickSearch">
@@ -631,6 +642,7 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
 </section>
 <style>#panel-backup :is(.actions>button,.erp-import-actions>button){min-height:44px}#panel-backup .backup-tool-link{display:inline-flex;align-items:center;min-height:44px}#panel-backup .backup-advanced>details{margin:2px 0;border:0;box-shadow:none;background:transparent}#panel-backup .backup-advanced>details>summary{min-height:44px;align-content:center}#panel-backup .backup-advanced .actions{margin-bottom:8px}</style>
 <section class="panel" id="panel-backup" hidden>
+<button type="button" class="secondary" id="backupReturnSettings" data-tab="settings">‹ 返回設定</button>
 <div class="card"><h2>備份與還原</h2>
 <p>資料直接儲存在這台 iPhone 的瀏覽器。請定期備份到「檔案」或 iCloud Drive，避免更換手機或清除 Safari 資料時遺失。</p>
 <div id="storageStatus" class="muted"></div>
@@ -682,7 +694,7 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
 <script src="./simple-core.js?v=20261208-audit12-regularquote1-opt-quick3-compat2-timeline1-private1-cloud-home4-20261204-cell-fix-20261130-price-unit-20261112-push-content-20261112-letterhead-v3-20261028-calendar-backup" defer></script>
 <script type="module" src="./owner-prices.mjs?v=20261208-ondemand1"></script>
 <script type="module" src="./calendar-ics-ui.mjs?v=20261208-audit7"></script>
-<script type="module" src="./calendar-google-sync-ui.mjs?v=20261208-idlecalendar1"></script>
+<script type="module" src="./calendar-google-sync-ui.mjs?v=20261208-mainmenu1"></script>
 <script type="module">
  import {initCRMPush} from './crm-push-setup.mjs?v=20261023-live-free';
  initCRMPush({
