@@ -1562,6 +1562,7 @@ queryQuoteDraftIdentity();
 let privateNoteHostMode=false,privateReadyWait=0,backupHostMode=false,backupReadyWait=0,privateBackupMode=false;
 window.addEventListener('message',event=>{
  if(event.source!==cloudFrame.contentWindow||event.origin!==location.origin||event.data?.version!==1)return;
+ if(event.data.type==='HONBIN_RETURN_SETTINGS'&&currentTab==='cloud'){openTab('settings');$('homeSettings').focus({preventScroll:true});return;}
  if(event.data.type==='HONBIN_OPEN_BACKUP_SHELL'&&currentTab==='cloud'){openTab('backup');return;}
  if(event.data.type==='HONBIN_OPEN_PHONE_SETTINGS'&&currentTab==='cloud'){openTab('settings');$('phoneNotificationSettings').scrollIntoView({block:'start'});}
  if(event.data.type==='HONBIN_LOCAL_PRIVATE_READY'&&privateNoteHostMode){
