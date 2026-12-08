@@ -159,7 +159,7 @@ function showRecord(kind,key,push=true){
   const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent=label;
   btn.onclick=()=>startQuick(k,{product:record,customer:record.customerName||''});tools.append(btn);
  }
- document.querySelectorAll('.panel').forEach(p=>{p.hidden=true;p.classList.remove('is-editing')});
+ document.querySelectorAll('.panel').forEach(p=>{p.hidden=true;p.classList.remove('is-editing')});stopCloudSize();
  document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-selected',String(b.dataset.tab===tab))});
  $('recordDetailTitle').textContent=name;
  $('recordDetailBody').innerHTML=body;
@@ -204,7 +204,7 @@ function goBackView(){
  updateFloatingBack();
 }
 
-function openTab(tab,{localPrivate=false,backupTools=false,privateBackup=false}={}){if(currentTab==='quotes'&&tab!=='quotes')saveQuoteLocalDraft();privateNoteHostMode=tab==='cloud'&&localPrivate;backupHostMode=tab==='cloud'&&backupTools;privateBackupMode=backupHostMode&&privateBackup;recordView=null;recordTrail=[];editorFromRecord=null;customerDetailEditing=false;creatingNote=false;$('noteEditor').hidden=true;$('recordDetail').hidden=true;$('floatingGoBack').hidden=true;document.querySelectorAll('.panel').forEach(p=>p.classList.remove('is-editing'));if(!['home','search','quotes','customers','calendar','projects','suppliers','products','notes','cloud','backup','settings'].includes(tab))tab='quotes';currentTab=tab;document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-selected',String(b.dataset.tab===tab))});document.querySelectorAll('.panel').forEach(p=>p.hidden=p.id!=='panel-'+tab);if(tab==='home')requestHomeSummary();if(tab==='quotes')renderQuotes();if(tab==='customers'){ $('customerListCard').hidden=false; $('customer360').hidden=true; customer360Name=null; renderCustomers() }if(tab==='calendar')renderCalendar();if(tab==='projects')renderProjects();if(tab==='suppliers')renderSuppliers();if(tab==='products')renderProducts();if(tab==='notes')renderNotes();if(tab==='cloud'){const frame=$('cloudWorkspace');if(!frame.getAttribute('src'))frame.src=frame.dataset.src;else observeCloudSize();syncPrivateNoteHost();}if(tab==='backup')renderStorage();if(tab==='settings')$('calendarExportSelectedDate').textContent='目前選定日期：'+selectedDate+'（可在待辦日曆切換）';window.scrollTo({top:0,behavior:'instant'});updateFloatingBack();updateBackToTop()}
+function openTab(tab,{localPrivate=false,backupTools=false,privateBackup=false}={}){if(currentTab==='quotes'&&tab!=='quotes')saveQuoteLocalDraft();privateNoteHostMode=tab==='cloud'&&localPrivate;backupHostMode=tab==='cloud'&&backupTools;privateBackupMode=backupHostMode&&privateBackup;recordView=null;recordTrail=[];editorFromRecord=null;customerDetailEditing=false;creatingNote=false;$('noteEditor').hidden=true;$('recordDetail').hidden=true;$('floatingGoBack').hidden=true;document.querySelectorAll('.panel').forEach(p=>p.classList.remove('is-editing'));if(!['home','search','quotes','customers','calendar','projects','suppliers','products','notes','cloud','backup','settings'].includes(tab))tab='quotes';currentTab=tab;document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-selected',String(b.dataset.tab===tab))});document.querySelectorAll('.panel').forEach(p=>p.hidden=p.id!=='panel-'+tab);if(tab!=='cloud')stopCloudSize();if(tab==='home')requestHomeSummary();if(tab==='quotes')renderQuotes();if(tab==='customers'){ $('customerListCard').hidden=false; $('customer360').hidden=true; customer360Name=null; renderCustomers() }if(tab==='calendar')renderCalendar();if(tab==='projects')renderProjects();if(tab==='suppliers')renderSuppliers();if(tab==='products')renderProducts();if(tab==='notes')renderNotes();if(tab==='cloud'){const frame=$('cloudWorkspace');if(!frame.getAttribute('src'))frame.src=frame.dataset.src;else observeCloudSize();syncPrivateNoteHost();}if(tab==='backup')renderStorage();if(tab==='settings')$('calendarExportSelectedDate').textContent='目前選定日期：'+selectedDate+'（可在待辦日曆切換）';window.scrollTo({top:0,behavior:'instant'});updateFloatingBack();updateBackToTop()}
 function customerEntries(){const m=getMaster().customers,c=getCRM().customers,map=new Map(),legacyIds=new Map();c.forEach(x=>{const k=norm(x.name);if(k&&!legacyIds.has(k))legacyIds.set(k,x.id)});m.forEach(x=>{const key=norm(x.name);if(key)map.set(key,{...x,legacyId:legacyIds.get(key)})});c.forEach(x=>{const key=norm(x.name);if(key&&!map.has(key))map.set(key,{name:x.name,legacyId:x.id})});return [...map.values()].sort((a,b)=>String(a.name).localeCompare(String(b.name),'zh-Hant'))}
 function datalist(id,values){const n=$(id);if(!n)return;n.replaceChildren(...[...new Set(values.filter(Boolean).map(x=>String(x).trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-Hant')).map(s=>{const o=document.createElement('option');o.value=s;return o}))}
 function fillCustomerNames(){
@@ -1441,7 +1441,8 @@ $('cloudRecordDockTop').onclick=()=>{
  const top=window.scrollY+cloudFrame.getBoundingClientRect().top+info.record.getBoundingClientRect().top;
  if(Number.isFinite(top))window.scrollTo({top:Math.max(0,top-12),behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 };
-const observedCloudFocus=new WeakSet();
+let observedCloudDoc=null,cloudBlurTimer=0;
+function onCloudBlur(){clearTimeout(cloudBlurTimer);cloudBlurTimer=setTimeout(updateBackToTop,0);}
 function cloudDocument(){
  if(currentTab!=='cloud'||$('panel-cloud').hidden)return null;
  try{
@@ -1463,16 +1464,29 @@ function resizeCloudFrame(){
   cloudFrame.style.height=pixels+'px';
 }
 function queueCloudSize(){
+ if(!cloudDocument())return;
  if(cloudResizeFrame)cancelAnimationFrame(cloudResizeFrame);
  cloudResizeFrame=requestAnimationFrame(()=>{
   cloudResizeFrame=0;resizeCloudFrame();updateBackToTop();
  });
 }
+function stopCloudSize(){
+ if(cloudResizeObserver){cloudResizeObserver.disconnect();cloudResizeObserver=null;}
+ if(cloudRecordDockObserver){cloudRecordDockObserver.disconnect();cloudRecordDockObserver=null;}
+ if(cloudResizeFrame){cancelAnimationFrame(cloudResizeFrame);cloudResizeFrame=0;}
+ if(cloudBlurTimer){clearTimeout(cloudBlurTimer);cloudBlurTimer=0;}
+ if(observedCloudDoc){
+  observedCloudDoc.removeEventListener('focusin',updateBackToTop);
+  observedCloudDoc.removeEventListener('blur',onCloudBlur,true);
+  observedCloudDoc=null;
+ }
+ syncCloudRecordDock();
+}
 function observeCloudSize(){
- if(cloudResizeObserver){cloudResizeObserver.disconnect();cloudResizeObserver=null}
- if(cloudRecordDockObserver){cloudRecordDockObserver.disconnect();cloudRecordDockObserver=null}
  const doc=cloudDocument();
- if(!doc?.body){syncCloudRecordDock();return;}
+ if(!doc?.body){stopCloudSize();return;}
+ if(doc===observedCloudDoc){queueCloudSize();updateBackToTop();return;}
+ stopCloudSize();observedCloudDoc=doc;
  if(typeof MutationObserver==='function'){
   cloudRecordDockObserver=new MutationObserver(syncCloudRecordDock);
   for(const id of ['cloudRecordView','cloudRecordBack','pinSharedNote']){
@@ -1491,12 +1505,9 @@ function observeCloudSize(){
   cloudResizeObserver.observe(doc.body);
   for(const id of ['app','ordersMount','tasksPanel','quickEntryHeader']){const element=doc.getElementById(id);if(element)cloudResizeObserver.observe(element);}
  }
- if(!observedCloudFocus.has(doc)){
-  observedCloudFocus.add(doc);
-  doc.addEventListener('focusin',updateBackToTop);
-  doc.addEventListener('blur',()=>setTimeout(updateBackToTop,0),true);
- }
- doc.fonts?.ready?.then(queueCloudSize).catch(()=>{});
+ doc.addEventListener('focusin',updateBackToTop);
+ doc.addEventListener('blur',onCloudBlur,true);
+ doc.fonts?.ready?.then(()=>{if(observedCloudDoc===doc)queueCloudSize();}).catch(()=>{});
  queueCloudSize();updateBackToTop();
 }
 function updateBackToTop(){
