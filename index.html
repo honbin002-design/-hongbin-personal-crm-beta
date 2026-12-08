@@ -373,8 +373,11 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
  #panel-quotes.quick-quote .quick-quote-primary>div:first-child{grid-column:1/-1}
  #panel-quotes.quick-quote #quoteLocalDraftStatus:empty{display:none}
  #panel-quotes.quick-quote #quoteItems>.items:only-child>.actions{display:none}
- #panel-quotes.quick-quote #quoteEditor>.actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
- #panel-quotes.quick-quote #quoteEditor>.actions>button{padding-inline:4px;white-space:nowrap}
+ #panel-quotes.quick-quote #quoteEditor>.actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(86px,5.7em)),1fr));gap:5px}
+ #panel-quotes.quick-quote #quoteEditor>.actions>button{min-width:0;padding-inline:4px;white-space:normal;overflow-wrap:anywhere}
+ #quoteEditor .grid>div{min-width:0}
+ #quoteEditor .grid :is(label,input,select,textarea){max-width:100%;min-width:0;overflow-wrap:anywhere}
+ #quoteEditor .grid label{white-space:normal;line-break:anywhere}
  #panel-quotes.quick-quote #quoteAdvanced>summary{min-height:44px}
  #panel-quotes.quick-quote label{margin:3px 0 2px}
  #panel-quotes.quick-quote :is(button,input){min-height:44px}
@@ -691,7 +694,7 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
 </div>
 <!-- 舊版 Service Worker 相容註記：r73-fixes.js 只作識別，不載入舊功能。 -->
 <script src="./quote-vector-pdf.js?v=20261130-price-unit-20261118-ttf-margin-20261112-quote-letterhead-v3" defer></script>
-<script src="./simple-core.js?v=20261208-linked1" defer></script>
+<script src="./simple-core.js?v=20261208-linkedseal1" defer></script>
 <script type="module" src="./owner-prices.mjs?v=20261208-ondemand1"></script>
 <script type="module" src="./calendar-ics-ui.mjs?v=20261208-audit7"></script>
 <script type="module" src="./calendar-google-sync-ui.mjs?v=20261208-mainmenu1"></script>
@@ -707,7 +710,7 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
  new MutationObserver(compactPushStatus).observe(pushStatus,{childList:true,characterData:true,subtree:true});
  compactPushStatus();
 </script>
-<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-linked1').catch(()=>{}))}</script>
+<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-linkedseal1').catch(()=>{}))}</script>
 </body></html>
 
 
