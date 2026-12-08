@@ -1094,13 +1094,41 @@ function paintHomeSummary(summary){
 function cloudPost(type,data={}){
  $('cloudWorkspace')?.contentWindow?.postMessage({type,...data},location.origin);
 }
+let quickCatalogMemo=null;
+function catalogLookup(kind,query,customer,all,exact=false){
+ const term=norm(String(query||'').normalize('NFKC')),who=norm(String(customer||'').normalize('NFKC'));
+ const key=x=>norm(String(x??'').normalize('NFKC'));
+ const masterRaw=raw(KEYS.master),crmRaw=raw(KEYS.crm);
+ if(!quickCatalogMemo||quickCatalogMemo.masterRaw!==masterRaw||quickCatalogMemo.crmRaw!==crmRaw){
+  quickCatalogMemo={masterRaw,crmRaw,customers:customerEntries().map(c=>({
+   row:[String(c.name).slice(0,130),String(c.shortName??c.alias??c.abbreviation??'').slice(0,80)],
+   keys:[c.name,c.shortName,c.alias,c.abbreviation,c.customerCode,c.code].map(key).filter(Boolean)
+  })),products:getMaster().products.filter(p=>p&&typeof p==='object').map(p=>{
+   const who=String(p.customerName??p.customer??'').slice(0,130),name=productName(p),model=productModel(p);
+   return {who:key(who),row:[name,model,String(p.unit??p.salesUnit??p.inventoryUnit??'').slice(0,20),productSupplier(p),who],
+    keys:[name,model,p.customerModel,p.supplierModel,p.code].map(key).filter(Boolean)};
+  })};
+ }
+ const matches=entry=>!term||entry.keys.some(x=>exact?x===term:x.includes(term));
+ if(kind==='customer')return {rows:quickCatalogMemo.customers.filter(matches).slice(0,35).map(x=>x.row),common:false};
+ const common=[],others=[];let hasCommon=false;
+ for(const p of quickCatalogMemo.products){
+  const preferred=!!who&&p.who===who;
+  if(preferred)hasCommon=true;
+  if(!matches(p))continue;
+  const bucket=preferred?common:others;
+  if(bucket.length<35)bucket.push(p.row);
+ }
+ const rows=hasCommon&&!all?common:[...common,...others].slice(0,35);
+ return {rows,common:hasCommon};
+}
 function quickFormContext(context){
  const customer=context.customer?String(context.customer).slice(0,130):'';
  const product=context.product||null;
  const alias=customer&&norm(customer);
  return {customer,product:product?{name:productName(product),model:productModel(product),unit:String(product.unit??product.salesUnit??product.inventoryUnit??'').slice(0,20),supplier:productSupplier(product)}:null,
-  customers:customerEntries().slice(0,1250).map(c=>[String(c.name).slice(0,130),String(c.shortName??c.alias??c.abbreviation??'').slice(0,80)]),
-  products:getMaster().products.filter(Boolean).slice(0,2500).map(p=>[productName(p),productModel(p),String(p.unit??p.salesUnit??p.inventoryUnit??'').slice(0,20),productSupplier(p),String(p.customerName??p.customer??'').slice(0,130)])};
+  customers:customerEntries().slice(0,35).map(c=>[String(c.name).slice(0,130),String(c.shortName??c.alias??c.abbreviation??'').slice(0,80)]),
+  products:getMaster().products.filter(Boolean).slice(0,35).map(p=>[productName(p),productModel(p),String(p.unit??p.salesUnit??p.inventoryUnit??'').slice(0,20),productSupplier(p),String(p.customerName??p.customer??'').slice(0,130)])};
 }
 function startQuick(kind,context={}){
  if(!['note','order','task','quote'].includes(kind))return;
@@ -1223,6 +1251,10 @@ window.addEventListener('message',event=>{
  }
  if(data.type==='HONBIN_GLOBAL_RETURN'&&searchRecordOpen){backToGlobalSearch();return;}
  if(data.id!==quickSession?.id)return;
+ if(data.type==='HONBIN_QUICK_CATALOG'&&quickSession?.kind==='order'&&currentTab==='cloud'&&Number.isSafeInteger(data.seq)&&
+  ['customer','product'].includes(data.kind)&&typeof data.query==='string'&&data.query.length<=130&&typeof data.customer==='string'&&data.customer.length<=130){
+  cloudPost('HONBIN_QUICK_CATALOG_RESULT',{id:data.id,kind:data.kind,seq:data.seq,...catalogLookup(data.kind,data.query,data.customer,data.all===true,data.exact===true)});return;
+ }
  if(data.type==='HONBIN_QUICK_READY'){observeCloudSize();quickSession.ready=true;$('quickBridgeStatus').hidden=true;$('quickBridgeCancel').hidden=true;}
  if(data.type==='HONBIN_QUICK_FINISHED')finishQuick();
 });
