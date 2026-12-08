@@ -484,7 +484,7 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
 <div class="card"><h2>報價單</h2><div class="row"><input id="quoteSearch" type="search" placeholder="搜尋客戶、報價編號"><button id="newQuote">＋ 新增報價</button></div><div class="actions"><button id="resumeQuoteLocalDraft" type="button" class="secondary" hidden>繼續本機報價草稿</button><button id="discardQuoteLocalDraft" type="button" class="weak" hidden>捨棄本機草稿</button></div><div id="quoteList"></div></div>
 <div class="card editor" id="quoteEditor" hidden>
 <div class="quick-quote-line"><button id="quickQuoteBack" type="button" class="secondary" hidden>〈 返回</button><h2 id="quoteEditorTitle">新增報價</h2></div><p id="quoteLocalDraftStatus" class="muted" role="status"></p>
-<div class="grid quick-quote-primary"><div><label for="qdCustomer">客戶名稱</label><input id="qdCustomer" list="customerNames" placeholder="輸入或選取客戶"></div><div><label for="qdContact">聯絡人</label><input id="qdContact"></div><div><label for="qdDate">日期</label><input id="qdDate" type="date"></div></div>
+<div class="grid quick-quote-primary"><div><label for="qdCustomer">客戶名稱</label><input id="qdCustomer" placeholder="輸入或選取客戶"></div><div><label for="qdContact">聯絡人</label><input id="qdContact"></div><div><label for="qdDate">日期</label><input id="qdDate" type="date"></div></div>
 <h3>報價品項</h3><div id="quoteItems"></div>
 <button type="button" id="addQuoteItem" class="secondary">＋ 新增品項</button>
 <details id="quoteAdvanced"><summary>更多報價設定</summary><div class="grid"><div><label for="qdNo">報價編號</label><input id="qdNo"></div><div><label for="qdTel">電話</label><input id="qdTel" inputmode="tel"></div><div><label for="qdFax">傳真</label><input id="qdFax" inputmode="tel"></div><div><label for="qdDelivery">交貨時間</label><input id="qdDelivery"></div><div><label for="qdPayment">付款條件</label><input id="qdPayment"></div><div class="wide"><label for="qdPlace">交貨地點</label><input id="qdPlace"></div><div><label for="qdValid">有效期限</label><input id="qdValid"></div><div><label for="qdSales">業務代表</label><input id="qdSales"></div><div><label for="qdSalesTel">業務電話</label><input id="qdSalesTel" inputmode="tel"></div><div class="wide"><label for="qdNotes">備註</label><textarea id="qdNotes"></textarea></div></div></details><div class="actions"><button id="quickQuoteDraft" type="button" class="secondary" hidden>存草稿</button><button id="saveQuote" type="button">儲存報價</button><button id="previewQuote" class="secondary" type="button">預覽／列印</button><button id="exportPdf" class="secondary" type="button">下載 PDF</button><button id="cancelQuote" class="weak" type="button">關閉編輯</button></div>
@@ -519,7 +519,7 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
 <div class="card editor" id="todoEditor" hidden><h2>待辦事項</h2>
 <label for="tDate">日期</label><input id="tDate" type="date">
 <label for="tTime">時間（可留空）</label><input id="tTime" type="time">
-<label for="tCustomer">關聯客戶（可留空）</label><input id="tCustomer" list="customerNames" placeholder="選擇或輸入已建立客戶">
+<label for="tCustomer">關聯客戶（可留空）</label><input id="tCustomer" placeholder="選擇或輸入已建立客戶">
 <label for="tText">事項</label><input id="tText">
 <label><input id="tDone" type="checkbox"> 已完成</label>
 <label for="tNotes">備註</label><textarea id="tNotes"></textarea>
@@ -529,7 +529,7 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
 <div class="card"><h2>專案追蹤管理</h2><div class="row"><input id="projectSearch" type="search" placeholder="搜尋專案或客戶"><button id="newProject">＋ 新增專案</button></div><div id="projectList"></div></div>
 <div class="card editor" id="projectEditor" hidden><h2 id="projectEditorTitle">專案資料</h2><div class="grid">
 <div class="wide"><label for="pName">專案名稱</label><input id="pName"></div>
-<div><label for="pCustomer">客戶</label><input id="pCustomer" list="customerNames"></div>
+<div><label for="pCustomer">客戶</label><input id="pCustomer"></div>
 <div><label for="pOwner">負責人</label><input id="pOwner"></div>
 <div><label for="pStage">專案階段</label><select id="pStage"><option>進行中</option><option>已成交</option><option>暫停</option><option>結案</option><option>取消</option></select></div>
 <div><label for="pProgress">目前進度</label><select id="pProgress"><option value="">未設定</option><option>初步接洽</option><option>需求確認</option><option>送樣中</option><option>客戶測試中</option><option>報價中</option><option>待客戶確認</option><option>待採購確認</option><option>成交準備</option></select></div>
@@ -571,8 +571,8 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
 <div><label for="pdName">產品名稱</label><input id="pdName" list="productNames" placeholder="輸入或選取產品"></div>
 <div><label for="pdModel">產品品號／型號</label><input id="pdModel" list="productModels"></div>
 <div><label for="pdSpec">產品規格</label><input id="pdSpec"></div>
-<div><label for="pdSupplier">供應商</label><input id="pdSupplier" list="supplierNames" placeholder="輸入或選取供應商"></div>
-<div class="wide"><label for="pdCustomer">使用客戶（選填）</label><input id="pdCustomer" list="customerNames" placeholder="指定使用這項產品的客戶"></div>
+<div><label for="pdSupplier">供應商</label><input id="pdSupplier" placeholder="輸入或選取供應商"></div>
+<div class="wide"><label for="pdCustomer">使用客戶（選填）</label><input id="pdCustomer" placeholder="指定使用這項產品的客戶"></div>
 <div class="wide"><label for="pdNotes">使用說明／備註</label><textarea id="pdNotes"></textarea></div>
 </div><div class="actions"><button id="saveProduct" type="button">儲存產品</button><button id="cancelProduct" type="button" class="secondary">取消</button></div>
 </div></section>
@@ -691,7 +691,7 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
 </div>
 <!-- 舊版 Service Worker 相容註記：r73-fixes.js 只作識別，不載入舊功能。 -->
 <script src="./quote-vector-pdf.js?v=20261130-price-unit-20261118-ttf-margin-20261112-quote-letterhead-v3" defer></script>
-<script src="./simple-core.js?v=20261208-lotbalance1" defer></script>
+<script src="./simple-core.js?v=20261208-linked1" defer></script>
 <script type="module" src="./owner-prices.mjs?v=20261208-ondemand1"></script>
 <script type="module" src="./calendar-ics-ui.mjs?v=20261208-audit7"></script>
 <script type="module" src="./calendar-google-sync-ui.mjs?v=20261208-mainmenu1"></script>
@@ -707,7 +707,7 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
  new MutationObserver(compactPushStatus).observe(pushStatus,{childList:true,characterData:true,subtree:true});
  compactPushStatus();
 </script>
-<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-lotbalance1').catch(()=>{}))}</script>
+<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-linked1').catch(()=>{}))}</script>
 </body></html>
 
 

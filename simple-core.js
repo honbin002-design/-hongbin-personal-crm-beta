@@ -91,7 +91,15 @@ const getQuotes=()=>{const q=read(KEYS.quotes,[]);return Array.isArray(q)?q:[]};
 const getNotes=(includeTrash=false)=>{const list=read(KEYS.notes,[]);return Array.isArray(list)?(includeTrash?list:list.filter(n=>!n.deletedAt)):[]};
 const getProgress=()=>read(KEYS.progress,{});
 const getHist=()=>read(KEYS.history,{});
-const field=id=>$(id)?.value.trim()||'';
+const shownBusinessFields=new WeakMap();
+function setBusinessField(id,raw){
+ const input=$(id);if(!input)return;
+ const original=String(raw??'').trim(),short=shortBusinessName(original);
+ if(original&&short!==original)shownBusinessFields.set(input,{full:original,short});else shownBusinessFields.delete(input);
+ input.value=short;
+}
+const field=id=>{const el=$(id),shown=el&&shownBusinessFields.get(el),value=el?.value.trim()||'';return shown&&value===shown.short?shown.full:value;};
+document.addEventListener('input',e=>{const shown=shownBusinessFields.get(e.target);if(shown&&e.target.value!==shown.short)shownBusinessFields.delete(e.target);},true);
 let currentTab='cloud',editCustomerName=null,editCustomerCrmId=null,editQuoteId=null,editTodoId=null,editProjectId=null,editSupplierIndex=null,editProductIndex=null,editNoteId=null,creatingNote=false,selectedDate=localDate(),monthDate=new Date(),lastPdfUrl=null,customer360Name=null;
 const QUOTE_FIELDS=['qdCustomer','qdContact','qdTel','qdFax','qdNo','qdDate','qdDelivery','qdPayment','qdPlace','qdValid','qdSales','qdSalesTel','qdNotes'];
 const defaults={qdDelivery:'有庫存 3 天內交貨，如無庫存需 30 天',qdPayment:'次月60天',qdPlace:'貴公司交貨處或指定交貨處',qdValid:'三十日',qdNotes:'1：以上價格為未稅價。\n2：實際價格以訂單確認為準。\n3：特殊規格或需求，請先行告知。'};
@@ -130,9 +138,8 @@ function showRecord(kind,key,push=true){
  }else if(kind==='product'){
   record=m.products[Number(key)];if(!record)return;
   name=productName(record);
-  body=[['產品名稱',name],['品號／型號',productModel(record)],['供應商',productSupplier(record)],
-    ['供應商簡稱',record.supplierShortName],['規格',record.spec],['單位',record.unit],
-    ['使用客戶',productCustomer(record)],['備註',record.notes||record.note],
+  body=[['產品名稱',name],['品號／型號',productModel(record)],['供應商',shortIdentity('supplier',productSupplier(record))],['規格',record.spec],['單位',record.unit],
+    ['使用客戶',shortIdentity('customer',productCustomer(record))],['備註',record.notes||record.note],
     ['資料來源',record.source==='legacy-not-verified'?'舊產品待核對':record.source==='ERP_R2_R23'?'ERP 主資料':record.source||'—']].map(([a,b])=>readonlyRow(a,b||'—')).join('');
   const variants=Array.isArray(record.variants)?record.variants:[];
   if(variants.length)body+=readonlySection('同品號其他規格',variants.map(v=>'<div class="detail-entry">'+
@@ -140,12 +147,12 @@ function showRecord(kind,key,push=true){
   const prices=(Array.isArray(m.customerPrices)?m.customerPrices:[]).filter(x=>
     norm(x.supplierShortName)===norm(record.supplierShortName||m.suppliers.find(t=>norm(supplierName(t))===norm(productSupplier(record)))?.shortName||'')&&
     norm(x.supplierPartNo)===norm(productModel(record)));
-  body+=readonlySection('ERP 客戶售價（'+prices.length+'）',prices.map(x=>'<div class="detail-entry"><strong>'+esc(x.customerName)+'</strong>'+
+  body+=readonlySection('ERP 客戶售價（'+prices.length+'）',prices.map(x=>'<div class="detail-entry"><strong>'+esc(shortIdentity('customer',x.customerName))+'</strong>'+
    readonlyRow('客戶品號',x.customerPartNo||'—')+readonlyRow('售價',formatErpPrice(x.price)+'／'+(x.unit||'單位'))+'</div>'));
  }else if(kind==='project'){
   record=crm.projects.find(p=>String(p.id)===String(key));if(!record)return;
   name=record.name||'未命名專案';const progress=projectProgress(record);
-  body=[['專案名稱',name],['客戶',projectCustomerName(record)],['負責人',record.owner],
+  body=[['專案名稱',name],['客戶',shortIdentity('customer',projectCustomerName(record))],['負責人',record.owner],
     ['階段',record.stage],['目前進度',progress.progress||record.progress],['下次追蹤日期',record.followDate]].map(([a,b])=>readonlyRow(a,b||'—')).join('');
   const history=getHist()[record.id]||[],legacy=progress.note?[{date:'歷史舊註記',note:progress.note,stage:record.stage,progress:progress.progress}]:[];
   body+=readonlySection('歷史追蹤紀錄（'+(history.length+legacy.length)+'）',history.slice().reverse().concat(legacy).map(h=>
@@ -155,7 +162,7 @@ function showRecord(kind,key,push=true){
   record=crm.todos.find(t=>String(t.id)===String(key));if(!record)return;
   name=record.text||'未命名待辦';
   body=[['事項',name],['日期',record.date],['時間',record.time||'未設定時間'],
-    ['客戶',linkedTodoCustomer(record)],['狀態',record.done?'已完成':'待處理'],['備註',record.notes]].map(([a,b])=>readonlyRow(a,b||'—')).join('');
+    ['客戶',shortIdentity('customer',linkedTodoCustomer(record))],['狀態',record.done?'已完成':'待處理'],['備註',record.notes]].map(([a,b])=>readonlyRow(a,b||'—')).join('');
  }else if(kind==='note'){
   record=getNotes().find(n=>String(n.id)===String(key));if(!record)return;
   name=noteHeading(record);
@@ -165,7 +172,7 @@ function showRecord(kind,key,push=true){
  }else if(kind==='quote'){
   record=getQuotes().find(q=>String(q.id)===String(key));if(!record)return;
   const f=record.fields||{};name='報價單 '+(f.qdNo||'未編號');
-  body=[['報價編號',f.qdNo],['日期',f.qdDate],['客戶',f.qdCustomer],['聯絡人',f.qdContact],
+  body=[['報價編號',f.qdNo],['日期',f.qdDate],['客戶',shortIdentity('customer',f.qdCustomer)],['聯絡人',f.qdContact],
     ['電話',f.qdTel],['傳真',f.qdFax],['交貨時間',f.qdDelivery],['付款條件',f.qdPayment],
     ['交貨地點',f.qdPlace],['有效期限',f.qdValid],['業務代表',f.qdSales],['業務電話',f.qdSalesTel],
     ['備註',f.qdNotes]].map(([a,b])=>readonlyRow(a,b||'—')).join('');
@@ -235,7 +242,12 @@ function fillCustomerNames(){
  datalist('productNames',productEntries().map(x=>productName(x)));
  datalist('productModels',productEntries().map(x=>productModel(x)));
 }
-function customerByName(name){return customerEntries().find(c=>norm(c.name)===norm(name))}
+function customerByName(name){
+ const k=norm(name),rows=customerEntries(),exact=rows.find(c=>norm(c.name)===k);
+ if(exact||!k)return exact;
+ const same=rows.filter(c=>norm(shortBusinessName(c.name))===k);
+ return same.length===1?same[0]:undefined;
+}
 function customerId(name){return getCRM().customers.find(c=>norm(c.name)===norm(name))?.id??null}
 function htmlListEmpty(label){return '<div class="muted">'+esc(label)+'</div>'}
 function customerInfo(c){return [c.contact,c.mobile,c.tel,c.address].filter(Boolean).join(' ｜ ')}
@@ -304,7 +316,7 @@ function resumeQuoteLocalDraft(){
  const source=saved.sourceId===null?null:getQuotes().find(q=>String(q.id)===String(saved.sourceId));
  if(saved.sourceId!==null&&(!source||JSON.stringify(source)!==saved.baseline)){toast('原報價已變動。保留草稿，不會覆蓋新版本。');return;}
  editQuote(saved.sourceId);
- for(const field of QUOTE_FIELDS)if(typeof saved.data.fields[field]==='string')$(field).value=saved.data.fields[field];
+ for(const field of QUOTE_FIELDS)if(typeof saved.data.fields[field]==='string'){if(field==='qdCustomer')setBusinessField(field,saved.data.fields[field]);else $(field).value=saved.data.fields[field];}
  $('quoteItems').replaceChildren();(saved.data.items.length?saved.data.items:[{}]).slice(0,300).forEach(addItem);
  quoteEditorDirty=true;quoteDraftInUse=true;quoteDraftOwnerEditor=quoteEditEpoch;
  $('quoteLocalDraftStatus').textContent='已恢復本機草稿；正式報價未變更。';
@@ -315,21 +327,21 @@ async function discardQuoteLocalDraft(){
 }
 // ── Formal quotations (compatible with R73 snapshots) ──
 function nextQuoteNo(){const prefix='Q'+localDate().replaceAll('-','')+'-';const used=new Set(getQuotes().map(x=>norm(x.fields?.qdNo)));for(let i=1;i<=9999;i++){const v=prefix+String(i).padStart(3,'0');if(!used.has(norm(v)))return v}return prefix+String(uniqueId())}
-function renderQuotes(){renderQuoteDraftButtons();const q=norm(field('quoteSearch'));const rows=getQuotes().filter(x=>!q||norm([x.fields?.qdNo,x.fields?.qdCustomer,x.fields?.qdDate].join(' ')).includes(q)).slice().reverse();const counts=new Map();getQuotes().forEach(x=>{const n=norm(x.fields?.qdNo);if(n)counts.set(n,(counts.get(n)||0)+1)});
- $('quoteList').innerHTML=rows.length?rows.map(x=>{const f=x.fields||{};return '<div class="listItem"><div class="listTitle">'+esc(f.qdNo||'無編號')+'</div><div class="sub">'+esc(f.qdCustomer||'未指定客戶')+'　｜　'+esc(f.qdDate||'未設定日期')+'</div>'+(counts.get(norm(f.qdNo))>1?'<div class="warn">舊資料報價編號重複，保留原始紀錄 ID：'+esc(x.id)+'</div>':'')+'<div class="actions"><button type="button" data-quote="'+esc(x.id)+'" class="secondary">查看資料</button></div></div>'}).join(''):htmlListEmpty('尚無符合的正式報價');}
+function renderQuotes(){renderQuoteDraftButtons();const q=norm(field('quoteSearch'));const rows=getQuotes().filter(x=>!q||norm([x.fields?.qdNo,x.fields?.qdCustomer,shortIdentity('customer',x.fields?.qdCustomer),x.fields?.qdDate].join(' ')).includes(q)).slice().reverse();const counts=new Map();getQuotes().forEach(x=>{const n=norm(x.fields?.qdNo);if(n)counts.set(n,(counts.get(n)||0)+1)});
+ $('quoteList').innerHTML=rows.length?rows.map(x=>{const f=x.fields||{};return '<div class="listItem"><div class="listTitle">'+esc(f.qdNo||'無編號')+'</div><div class="sub">'+esc(shortIdentity('customer',f.qdCustomer)||'未指定客戶')+'　｜　'+esc(f.qdDate||'未設定日期')+'</div>'+(counts.get(norm(f.qdNo))>1?'<div class="warn">舊資料報價編號重複，保留原始紀錄 ID：'+esc(x.id)+'</div>':'')+'<div class="actions"><button type="button" data-quote="'+esc(x.id)+'" class="secondary">查看資料</button></div></div>'}).join(''):htmlListEmpty('尚無符合的正式報價');}
 function quotePriceLabel(item){
  return window.honbinQuotePriceLabel?.(item)??String(item.price??'');
 }
 function addItem(x={}){const node=document.createElement('div');node.className='items';node.innerHTML='<div class="grid"><div><label>品名</label><input class="it-name"></div><div><label>型號</label><input class="it-model"></div><div><label>單價（未稅）</label><input class="it-price" inputmode="decimal" type="number" min="0" step="any"></div><div><label>計價單位</label><input class="it-unit" placeholder="例：捲、公斤"></div><div><label>數量</label><input class="it-qty" inputmode="decimal" type="number" min="0.01" step="any" value="1"></div><div><label>最低訂購量 MOQ</label><input class="it-moq"></div><div><label>規格</label><input class="it-spec"></div></div><div class="actions"><button type="button" class="weak removeItem">移除此品項</button></div>';const v={name:x.name||'',model:x.model||'',spec:x.spec||'',qty:x.qty??1,price:x.price??'',unit:x.unit??'',moq:x.moq||''};Object.entries(v).forEach(([key,val])=>node.querySelector('.it-'+key).value=val);node.querySelector('.removeItem').onclick=()=>{if($('quoteItems').children.length<=1){alert('至少保留一個品項');return}node.remove();quoteEditorDirty=true;saveQuoteLocalDraft()};$('quoteItems').appendChild(node)}
 function collectItems(){return [...$('quoteItems').children].map(el=>({name:el.querySelector('.it-name').value.trim(),model:el.querySelector('.it-model').value.trim(),spec:el.querySelector('.it-spec').value.trim(),qty:Number(el.querySelector('.it-qty').value||1),price:el.querySelector('.it-price').value.trim(),unit:el.querySelector('.it-unit').value.trim(),moq:el.querySelector('.it-moq').value.trim()}))}
-function editQuote(id){++quoteEditEpoch;quoteEditorDirty=false;quoteDraftInUse=false;quoteEditorIdentity=quoteDraftIdentity;$('quoteLocalDraftStatus').textContent='';const found=id==null?null:getQuotes().find(x=>String(x.id)===String(id));editQuoteId=found?.id??null;quoteEditBaseline=found?JSON.stringify(found):null;QUOTE_FIELDS.forEach(k=>$(k).value=found?.fields?.[k]??defaults[k]??'');if(!found){$('qdNo').value=nextQuoteNo();$('qdDate').value=localDate();$('qdCustomer').value='';}
+function editQuote(id){++quoteEditEpoch;quoteEditorDirty=false;quoteDraftInUse=false;quoteEditorIdentity=quoteDraftIdentity;$('quoteLocalDraftStatus').textContent='';const found=id==null?null:getQuotes().find(x=>String(x.id)===String(id));editQuoteId=found?.id??null;quoteEditBaseline=found?JSON.stringify(found):null;QUOTE_FIELDS.forEach(k=>{const v=found?.fields?.[k]??defaults[k]??'';if(k==='qdCustomer')setBusinessField(k,v);else $(k).value=v;});if(!found){$('qdNo').value=nextQuoteNo();$('qdDate').value=localDate();$('qdCustomer').value='';}
  $('quoteItems').replaceChildren();(found?.items?.length?found.items:[{}]).forEach(addItem);$('quoteEditorTitle').textContent=found?'編輯正式報價':'新增正式報價';$('quoteAdvanced').open=false;$('quickQuoteBack').hidden=false;$('quoteEditor').hidden=false;$('quotePreview').hidden=true;$('quoteEditor').scrollIntoView({block:'start',behavior:'smooth'})}
 function copyViewedQuote(){
  if(recordView?.kind!=='quote')return;
  const source=getQuotes().find(q=>String(q.id)===recordView.key);
  if(!source)return;
  openTab('quotes');editQuote(null);
- for(const field of QUOTE_FIELDS)if(!['qdNo','qdDate'].includes(field)&&Object.hasOwn(source.fields||{},field))$(field).value=source.fields[field]??'';
+ for(const field of QUOTE_FIELDS)if(!['qdNo','qdDate'].includes(field)&&Object.hasOwn(source.fields||{},field)){if(field==='qdCustomer')setBusinessField(field,source.fields[field]);else $(field).value=source.fields[field]??'';}
  $('quoteItems').replaceChildren();(source.items?.length?source.items:[{}]).forEach(addItem);
  $('quoteEditorTitle').textContent='複製為新報價草稿';quoteEditorDirty=true;saveQuoteLocalDraft();toast('已複製品項與條件，編號及日期已更新，尚未儲存。');
 }
@@ -433,17 +445,17 @@ function renderCalendar(){const year=monthDate.getFullYear(),month=monthDate.get
 function renderTodos(){
  const all=todoItems(),day=all.filter(t=>t.date===selectedDate).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99')),undated=all.filter(t=>!String(t.date||'').trim());
  $('selectedDayTitle').textContent=selectedDate+' 的待辦（'+day.length+'）';
- const item=t=>'<div class="listItem task '+(t.done?'done':'')+'"><div class="taskCheck"><span class="todo-task-main"><span class="todo-time'+(t.time?'':' unscheduled')+'">'+(t.time?'時間：'+esc(t.time):'未設定時間')+'</span><button type="button" class="listTitle record-title-link" data-todo="'+esc(t.id)+'">'+esc(t.text||'未命名待辦')+'</button></span><span class="pill">'+(t.done?'已完成':'待處理')+'</span></div>'+(linkedTodoCustomer(t)?'<div class="sub">客戶：'+esc(linkedTodoCustomer(t))+'</div>':'')+(t.notes?'<div class="sub">'+esc(t.notes)+'</div>':'')+'<div class="actions"><button type="button" class="secondary" data-todo="'+esc(t.id)+'">查看</button></div></div>';
+ const item=t=>'<div class="listItem task '+(t.done?'done':'')+'"><div class="taskCheck"><span class="todo-task-main"><span class="todo-time'+(t.time?'':' unscheduled')+'">'+(t.time?'時間：'+esc(t.time):'未設定時間')+'</span><button type="button" class="listTitle record-title-link" data-todo="'+esc(t.id)+'">'+esc(t.text||'未命名待辦')+'</button></span><span class="pill">'+(t.done?'已完成':'待處理')+'</span></div>'+(linkedTodoCustomer(t)?'<div class="sub">客戶：'+esc(shortIdentity('customer',linkedTodoCustomer(t)))+'</div>':'')+(t.notes?'<div class="sub">'+esc(t.notes)+'</div>':'')+'<div class="actions"><button type="button" class="secondary" data-todo="'+esc(t.id)+'">查看</button></div></div>';
  $('todoList').innerHTML=(day.length?day.map(item).join(''):htmlListEmpty('當天沒有待辦'))+(undated.length?'<h3>尚未安排日期的待辦（'+undated.length+'）</h3><div class="muted">舊版未填日期的待辦仍保留，可按修改安排日期。</div>'+undated.map(item).join(''):'');
 }
-function editTodo(id){const t=id==null?null:todoItems().find(x=>String(x.id)===String(id));editTodoId=t?.id??null;$('tDate').value=t?.date||selectedDate;$('tTime').value=t?.time||'';$('tCustomer').value=t?linkedTodoCustomer(t):'';$('tText').value=t?.text||'';$('tNotes').value=t?.notes||'';$('tDone').checked=!!t?.done;$('panel-calendar').classList.add('is-editing');$('todoEditor').hidden=false;$('todoEditor').scrollIntoView({behavior:'smooth',block:'start'})}
+function editTodo(id){const t=id==null?null:todoItems().find(x=>String(x.id)===String(id));editTodoId=t?.id??null;$('tDate').value=t?.date||selectedDate;$('tTime').value=t?.time||'';setBusinessField('tCustomer',t?linkedTodoCustomer(t):'');$('tText').value=t?.text||'';$('tNotes').value=t?.notes||'';$('tDone').checked=!!t?.done;$('panel-calendar').classList.add('is-editing');$('todoEditor').hidden=false;$('todoEditor').scrollIntoView({behavior:'smooth',block:'start'})}
 async function saveTodo(){const text=field('tText'),date=field('tDate');if(!text||!date){alert('請輸入待辦日期與內容');return}const d=getCRM(),i=d.todos.findIndex(x=>editTodoId!=null&&String(x.id)===String(editTodoId)),old=i>=0?d.todos[i]:null,next={...(old||{}),id:old?.id??uniqueId(),text,date,time:field('tTime'),customerName:field('tCustomer'),customerId:field('tCustomer')?customerId(field('tCustomer')):null,notes:field('tNotes'),done:$('tDone').checked};if(i>=0)d.todos[i]=next;else d.todos.unshift(next);if(!await store(KEYS.crm,d))return;selectedDate=date;monthDate=new Date(date+'T12:00:00');$('todoEditor').hidden=true;$('panel-calendar').classList.remove('is-editing');renderCalendar();toast('待辦已儲存');if(editorFromRecord?.kind==='todo')finishRecordEdit(next.id)}
 async function toggleTodo(id,checked){const d=getCRM(),t=d.todos.find(x=>String(x.id)===String(id));if(!t)return;t.done=checked;if(await store(KEYS.crm,d))renderCalendar()}
 // ── Project ──
 const STAGES=['進行中','已成交','暫停','結案','取消'],PROGRESS=['','初步接洽','需求確認','送樣中','客戶測試中','報價中','待客戶確認','待採購確認','成交準備'];
 function projectProgress(p){const prog=getProgress();return prog[p.id]||prog[p.name]||{}}
 function projectCustomerName(p){return p.customerName||getCRM().customers.find(c=>p.customerId!=null&&String(c.id)===String(p.customerId))?.name||''}
-function renderProjects(){const q=norm(field('projectSearch'));const list=getCRM().projects.filter(p=>!q||norm([p.name,projectCustomerName(p),p.stage,p.owner].join(' ')).includes(q));$('projectList').innerHTML=list.length?list.map(p=>{const pr=projectProgress(p);return '<div class="listItem"><div class="listTitle">'+esc(p.name||'未命名專案')+'</div><div class="sub">'+esc(projectCustomerName(p)||'未指定客戶')+'　｜　'+esc(p.stage||'未設定')+'　｜　'+esc(pr.progress||p.progress||'未設定進度')+'</div><div class="sub">下次追蹤：'+esc(p.followDate||'未設定')+'</div><button class="secondary" data-project="'+esc(p.id)+'" type="button">查看資料</button></div>'}).join(''):htmlListEmpty('尚無符合的專案')}
+function renderProjects(){const q=norm(field('projectSearch'));const list=getCRM().projects.filter(p=>!q||norm([p.name,projectCustomerName(p),shortIdentity('customer',projectCustomerName(p)),p.stage,p.owner].join(' ')).includes(q));$('projectList').innerHTML=list.length?list.map(p=>{const pr=projectProgress(p);return '<div class="listItem"><div class="listTitle">'+esc(p.name||'未命名專案')+'</div><div class="sub">'+esc(shortIdentity('customer',projectCustomerName(p))||'未指定客戶')+'　｜　'+esc(p.stage||'未設定')+'　｜　'+esc(pr.progress||p.progress||'未設定進度')+'</div><div class="sub">下次追蹤：'+esc(p.followDate||'未設定')+'</div><button class="secondary" data-project="'+esc(p.id)+'" type="button">查看資料</button></div>'}).join(''):htmlListEmpty('尚無符合的專案')}
 // 歷史原始時間保持不變；顯示時統一為台灣日期及 24 小時制。舊日期文字保留可讀性。
 function readableHistoryTime(value){
  const raw=String(value??'').trim();if(!raw)return '未記錄時間';
@@ -465,7 +477,7 @@ function readableHistoryTime(value){
  }catch{return raw}
 }
 function renderHistory(id){const list=getHist()[id]||[];const original=getCRM().projects.find(p=>String(p.id)===String(id));const legacy=original?projectProgress(original):{};const oldNote=legacy?.note?'<div class="note"><strong>既有進度註記（舊版資料）</strong><div>'+esc(legacy.note)+'</div></div>':'';$('projectHistory').innerHTML=oldNote+(list.length?list.slice().reverse().map(h=>'<div class="note"><strong>'+esc(readableHistoryTime(h.date))+'</strong><div>'+esc(h.note)+'</div><div class="sub">階段：'+esc(h.stage)+'｜進度：'+esc(h.progress||'未設定')+'</div></div>').join(''):oldNote?'':htmlListEmpty('尚無追蹤紀錄'))}
-function editProject(id){const p=id==null?null:getCRM().projects.find(x=>String(x.id)===String(id));editProjectId=p?.id??null;const pr=p?projectProgress(p):{};$('pName').value=p?.name||'';$('pCustomer').value=p?projectCustomerName(p):'';$('pOwner').value=p?.owner||'';$('pFollowDate').value=p?.followDate||'';for(const node of $('pStage').querySelectorAll('option[data-legacy]'))node.remove();for(const node of $('pProgress').querySelectorAll('option[data-legacy]'))node.remove();const stage=p?.stage||'進行中';if(!STAGES.includes(stage)){const old=document.createElement('option');old.dataset.legacy='1';old.value=stage;old.textContent='舊階段：'+stage;$('pStage').appendChild(old)}$('pStage').value=stage;const progress=pr.progress||p?.progress||'';if(!PROGRESS.includes(progress)){const opt=document.createElement('option');opt.dataset.legacy='1';opt.value=progress;opt.textContent='舊進度：'+progress;$('pProgress').appendChild(opt)}$('pProgress').value=progress;$('pNote').value='';$('projectEditorTitle').textContent=p?'專案追蹤':'新增專案';renderHistory(p?.id??'new');$('projectEditor').hidden=false;$('projectEditor').scrollIntoView({behavior:'smooth',block:'start'})}
+function editProject(id){const p=id==null?null:getCRM().projects.find(x=>String(x.id)===String(id));editProjectId=p?.id??null;const pr=p?projectProgress(p):{};$('pName').value=p?.name||'';setBusinessField('pCustomer',p?projectCustomerName(p):'');$('pOwner').value=p?.owner||'';$('pFollowDate').value=p?.followDate||'';for(const node of $('pStage').querySelectorAll('option[data-legacy]'))node.remove();for(const node of $('pProgress').querySelectorAll('option[data-legacy]'))node.remove();const stage=p?.stage||'進行中';if(!STAGES.includes(stage)){const old=document.createElement('option');old.dataset.legacy='1';old.value=stage;old.textContent='舊階段：'+stage;$('pStage').appendChild(old)}$('pStage').value=stage;const progress=pr.progress||p?.progress||'';if(!PROGRESS.includes(progress)){const opt=document.createElement('option');opt.dataset.legacy='1';opt.value=progress;opt.textContent='舊進度：'+progress;$('pProgress').appendChild(opt)}$('pProgress').value=progress;$('pNote').value='';$('projectEditorTitle').textContent=p?'專案追蹤':'新增專案';renderHistory(p?.id??'new');$('projectEditor').hidden=false;$('projectEditor').scrollIntoView({behavior:'smooth',block:'start'})}
 async function saveProject(){const name=field('pName');if(!name){alert('請輸入專案名稱');return}const crm=getCRM(),i=crm.projects.findIndex(p=>editProjectId!=null&&String(p.id)===String(editProjectId)),old=i>=0?crm.projects[i]:null;const nameOf=field('pCustomer'),pr=field('pProgress'),stage=field('pStage'),note=field('pNote'),id=old?.id??uniqueId();
  const next={...(old||{}),id,name,customerId:customerId(nameOf),customerName:nameOf,owner:field('pOwner'),followDate:field('pFollowDate'),stage};
  if(i>=0)crm.projects[i]=next;else crm.projects.unshift(next);
@@ -782,6 +794,13 @@ async function applyErpData(){
 /* Supplier and product master records stay in existing hongbin_crm_master_r70. */
 function supplierName(x){return String(x.name||x.supplierName||x.company||'').trim()}
 function supplierEntries(){return getMaster().suppliers.filter(x=>supplierName(x))}
+function shortBusinessName(value){
+ const original=String(value??'').trim();
+ const stripped=original.replace(/(?:材料應用科技有限公司|實業有限公司|股份有限公司|有限公司|企業社|實業社)$/u,'').trim();
+ return stripped||original;
+}
+function shortIdentity(type,value){return shortBusinessName(value);}
+window.honbinDisplayName=(type,name)=>['customer','supplier'].includes(type)&&typeof name==='string'&&name.length<=240?shortBusinessName(name):'';
 function productName(x){return String(x.name||x.productName||x.materialName||'').trim()}
 function productModel(x){return String(x.model||x.productNo||x.partNo||x.code||'').trim()}
 function productSupplier(x){return String(x.supplierName||x.supplier||'').trim()}
@@ -836,13 +855,13 @@ function renderProducts(){
  const groups=new Map();
  m.products.forEach((p,i)=>{
   const supplier=productSupplier(p),pricing=priceLookup.get(norm(p.supplierShortName||supplier)+'|'+norm(productModel(p)))||[];
-  if(!productName(p)||q&&!norm([productName(p),productModel(p),p.spec,supplier,p.supplierShortName,productCustomer(p),...pricing.map(x=>x.customerName)].join(' ')).includes(q))return;
+  if(!productName(p)||q&&!norm([productName(p),productModel(p),p.spec,supplier,p.supplierShortName,shortIdentity('supplier',supplier),productCustomer(p),shortIdentity('customer',productCustomer(p)),...pricing.flatMap(x=>[x.customerName,shortIdentity('customer',x.customerName)])].join(' ')).includes(q))return;
   const group=supplierNames.has(norm(supplier))?supplier:'待核對（舊產品）';
   if(!groups.has(group))groups.set(group,[]);groups.get(group).push({p,i,pricing});
  });
  const sorted=[...groups.entries()].sort((a,b)=>a[0]==='待核對（舊產品）'?1:b[0]==='待核對（舊產品）'?-1:a[0].localeCompare(b[0],'zh-Hant'));
  $('productList').innerHTML=sorted.length?sorted.map(([supplier,items])=>
-  '<details class="supplierGroup" data-supplier-group="'+esc(supplier)+'" '+(q||sorted.length<=2||expanded.has(supplier)?'open':'')+'><summary>'+esc(supplier)+'（'+items.length+' 款產品）</summary>'+
+  '<details class="supplierGroup" data-supplier-group="'+esc(supplier)+'" '+(q||sorted.length<=2||expanded.has(supplier)?'open':'')+'><summary>'+esc(supplier==='待核對（舊產品）'?supplier:shortIdentity('supplier',supplier))+'（'+items.length+' 款產品）</summary>'+
   items.slice(0,productVisibleCount.get(supplier)||productGroupCap).map(({p,i,pricing})=>'<div class="listItem"><div class="listTitle">'+esc(productName(p))+
    ' <span class="pill">'+esc(productModel(p)||'無型號')+'</span></div>'+
    '<div class="sub">單位：'+esc(p.unit||'—')+'　｜　包裝／規格：'+esc(p.spec||'—')+'</div>'+
@@ -851,9 +870,9 @@ function renderProducts(){
    (Array.isArray(p.variants)&&p.variants.length?'<details class="priceList"><summary>同品號其他規格（'+p.variants.length+'）</summary>'+
     p.variants.map(v=>'<div class="priceLine">品項：'+esc(v.name||'—')+'　｜　包裝：'+esc(v.spec||'—')+'　｜　單位：'+esc(v.unit||'—')+'</div>').join('')+'</details>':'')+
    (pricing.length?'<details class="priceList"><summary>客戶售價（'+pricing.length+' 筆）</summary>'+
-    pricing.map(x=>'<div class="priceLine">'+esc(x.customerName)+'　｜　客戶品號：'+esc(x.customerPartNo||'—')+
+    pricing.map(x=>'<div class="priceLine">'+esc(shortIdentity('customer',x.customerName))+'　｜　客戶品號：'+esc(x.customerPartNo||'—')+
      '　｜　售價：'+esc(formatErpPrice(x.price))+'／'+esc(x.unit||'單位')+'</div>').join('')+'</details>':
-     productCustomer(p)?'<div class="sub">使用客戶：'+esc(productCustomer(p))+'</div>':'')+
+     productCustomer(p)?'<div class="sub">使用客戶：'+esc(shortIdentity('customer',productCustomer(p)))+'</div>':'')+
    '<button type="button" class="secondary" data-product="'+i+'">查看資料</button></div>').join('')+
   (items.length>(productVisibleCount.get(supplier)||productGroupCap)
     ?'<button type="button" class="secondary product-more" data-product-more="'+esc(supplier)+'">再顯示 '+Math.min(productGroupCap,items.length-(productVisibleCount.get(supplier)||productGroupCap))+' 款｜共 '+items.length+' 款</button>':'')+
@@ -999,11 +1018,11 @@ function rememberQuick(kind,key,record){
   };
   const localCustomers=new Map();
   for(const c of [...list(crm?.customers),...list(master?.customers)])if(c&&norm(c.name))localCustomers.set(norm(c.name),c);
-  for(const c of localCustomers.values())add('customer',c.name,c,c.name);
+  for(const c of localCustomers.values())add('customer',c.name,c,shortIdentity('customer',c.name),c.name);
   // Product/supplier indices still refer to the true source array after invalid rows.
   list(master?.products).forEach((p,i)=>{if(p)add('product',i,p,productName(p),[productModel(p),productSupplier(p)].join(' '));});
-  list(master?.suppliers).forEach((p,i)=>{if(p)add('supplier',i,p,supplierName(p),p.shortName);});
-  list(quotes).forEach(q=>{if(q)add('quote',q.id,q,q.fields?.qdNo,q.fields?.qdCustomer);});
+  list(master?.suppliers).forEach((p,i)=>{if(p)add('supplier',i,p,shortIdentity('supplier',supplierName(p)),supplierName(p));});
+  list(quotes).forEach(q=>{if(q)add('quote',q.id,q,q.fields?.qdNo,(q.fields?.qdCustomer||'')+' '+shortIdentity('customer',q.fields?.qdCustomer));});
   list(notes).forEach(n=>{if(n&&!n.deletedAt)add('note',n.id,n,noteHeading(n));});
   return quickIndexMemo={raw,items,byId};
  }
@@ -1096,6 +1115,10 @@ function completeQuoteProduct(el){
  for(const [name,value] of Object.entries(fields)){const field=item.querySelector('.it-'+name);if(field&&!field.value.trim()&&value)field.value=value;}
  quoteEditorDirty=true;void saveQuoteLocalDraft();
 }
+function identityKindForInput(el){
+ if(['qdCustomer','pCustomer','tCustomer','pdCustomer'].includes(el?.id))return 'customer';
+ if(el?.id==='pdSupplier')return 'supplier';return '';
+}
 function candidateValues(el){
  const id=el.id||'',cls=el.classList;
  if(['qdCustomer','pCustomer','tCustomer','pdCustomer'].includes(id))return customerEntries().map(x=>x.name);
@@ -1148,12 +1171,12 @@ window.visualViewport?.addEventListener('scroll',queueCandidatePosition,{passive
 function showCandidates(el){
  const values=[...new Set(candidateValues(el).filter(Boolean).map(x=>String(x).trim()))];
  if(!values.length){hideCandidates();return}
- const typed=norm(el.value);
- const results=values.filter(v=>!typed||norm(v).includes(typed)).sort((a,b)=>(norm(a).startsWith(typed)?0:1)-(norm(b).startsWith(typed)?0:1)||a.localeCompare(b,'zh-Hant')).slice(0,8);
+ const typed=norm(el.value),identityKind=identityKindForInput(el);
+ const results=values.filter(v=>!typed||norm(v).includes(typed)||identityKind&&norm(shortIdentity(identityKind,v)).includes(typed)).sort((a,b)=>(norm(a).startsWith(typed)?0:1)-(norm(b).startsWith(typed)?0:1)||a.localeCompare(b,'zh-Hant')).slice(0,8);
  if(!results.length){hideCandidates();return}
  const box=$('smartSuggestions');
- box.replaceChildren(...results.map(v=>{const b=document.createElement('button');b.type='button';b.role='option';b.textContent=v;b.addEventListener('pointerdown',e=>e.preventDefault());b.onclick=()=>{
-    el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));
+ box.replaceChildren(...results.map(v=>{const b=document.createElement('button');b.type='button';b.role='option';b.textContent=identityKind?shortIdentity(identityKind,v):v;b.addEventListener('pointerdown',e=>e.preventDefault());b.onclick=()=>{
+    if(identityKind&&el.id)setBusinessField(el.id,v);else el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));
 
     hideCandidates();el.focus()
   };return b}));
@@ -1251,6 +1274,15 @@ function cloudPost(type,data={}){
  $('cloudWorkspace')?.contentWindow?.postMessage({type,...data},location.origin);
 }
 let lotSuppliersMemo=null;
+window.honbinRecordCandidates=(type,term,exact=false)=>{
+ if(currentTab!=='cloud'||!['customer','product','supplier'].includes(type)||typeof term!=='string'||term.length>120)return [];
+ const q=norm(term);
+ if(type==='supplier')return supplierEntries().filter(x=>!q||[supplierName(x),shortBusinessName(supplierName(x)),x.shortName].map(norm).some(k=>exact?k===q:k.includes(q))).slice(0,40).map(x=>({value:supplierName(x),label:shortIdentity('supplier',supplierName(x)),keys:[x.shortName]}));
+ const {rows}=catalogLookup(type,term,'',true,exact);
+ return type==='customer'?rows.map(([name,alt])=>({value:name,label:shortIdentity('customer',name),keys:[alt]})):
+   rows.map(([name,code,unit,supplier])=>({value:code||name,label:[code||name,code&&code!==name?name:'',shortIdentity('supplier',supplier)].filter(Boolean).join('｜'),keys:[name,unit,supplier,shortIdentity('supplier',supplier)],unit,supplier}));
+};
+window.honbinLotMasterCandidates=window.honbinRecordCandidates;
 window.honbinLotSupplierFor=code=>{
  if(currentTab!=='cloud'||typeof code!=='string'||code.length>100)return '';
  const key=x=>String(x??'').normalize('NFKC').trim().toLocaleLowerCase('zh-TW');
@@ -1276,7 +1308,7 @@ function catalogLookup(kind,query,customer,all,exact=false){
  if(!quickCatalogMemo||quickCatalogMemo.masterRaw!==masterRaw||quickCatalogMemo.crmRaw!==crmRaw){
   quickCatalogMemo={masterRaw,crmRaw,customers:customerEntries().map(c=>({
    row:[String(c.name).slice(0,130),String(c.shortName??c.alias??c.abbreviation??'').slice(0,80)],
-   keys:[c.name,c.shortName,c.alias,c.abbreviation,c.customerCode,c.code].map(key).filter(Boolean)
+   keys:[c.name,shortBusinessName(c.name),c.shortName,c.alias,c.abbreviation,c.customerCode,c.code].map(key).filter(Boolean)
   })),products:getMaster().products.filter(p=>p&&typeof p==='object').map(p=>{
    const who=String(p.customerName??p.customer??'').slice(0,130),name=productName(p),model=productModel(p);
    return {who:key(who),row:[name,model,String(p.unit??p.salesUnit??p.inventoryUnit??'').slice(0,20),productSupplier(p),who],
@@ -1313,7 +1345,7 @@ function startQuick(kind,context={}){
  if(kind==='quote'){
   openTab('quotes');editQuote(null);$('panel-quotes').classList.add('quick-quote');
   $('quickQuoteBack').hidden=false;$('quickQuoteDraft').hidden=false;$('quoteEditorTitle').textContent='快速報價';$('quoteAdvanced').open=false;
-  if(context.customer){$('qdCustomer').value=context.customer;$('qdCustomer').dispatchEvent(new Event('change'));}
+  if(context.customer){setBusinessField('qdCustomer',context.customer);$('qdCustomer').dispatchEvent(new Event('change'));}
   if(context.product){const p=quickSession.context.product;$('quoteItems').replaceChildren();addItem({name:p.name,model:p.model,unit:p.unit});}
   return;
  }
