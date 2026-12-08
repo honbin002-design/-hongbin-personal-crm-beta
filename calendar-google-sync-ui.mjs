@@ -99,10 +99,38 @@ function storeLinks(links){
  localStorage.setItem(key,JSON.stringify(links));
 }
 const autoKey=()=>AUTO_KEY+':'+state.user.uid+':'+state.calendarId;
+// Keep the original foreground cadence, but own timers only while relevant.
+let calendarAutoTimer=null,calendarGuideTimer=null,calendarPageSuspended=false;
+function syncCalendarTimers(){
+ const visible=!calendarPageSuspended&&document.visibilityState==='visible';
+ const guide=$('calendarLoginGuide');
+ const sync=visible&&state.autoActive,wantsGuide=visible&&guide&&!guide.hidden;
+ if(sync&&calendarAutoTimer===null)calendarAutoTimer=setInterval(()=>void runAutoSync(),AUTO_INTERVAL);
+ if(!sync&&calendarAutoTimer!==null){clearInterval(calendarAutoTimer);calendarAutoTimer=null;}
+ if(wantsGuide&&calendarGuideTimer===null)calendarGuideTimer=setInterval(checkCalendarLoginGuide,750);
+ if(!wantsGuide&&calendarGuideTimer!==null){clearInterval(calendarGuideTimer);calendarGuideTimer=null;}
+}
+function checkCalendarLoginGuide(){
+ const guide=$('calendarLoginGuide'),frame=$('cloudWorkspace');
+ if(!guide||guide.hidden){syncCalendarTimers();return;}
+ if(calendarPageSuspended||document.visibilityState!=='visible'||!frame?.contentDocument)return;
+ try{
+  if(frame.contentDocument.getElementById('logout')?.disabled!==false)return;
+  guide.hidden=true;syncCalendarTimers();
+  document.querySelector('[data-tab="settings"]')?.click();
+  safeMessage('Google 帳號已登入。請按「連線 Google 日曆」繼續授權。');
+ }catch{}
+}
+function calendarVisibilityChanged(){
+ syncCalendarTimers();
+ if(!calendarPageSuspended&&document.visibilityState==='visible')void runAutoSync({foreground:true});
+}
+
 function autoControls(){
  const on=$('googleCalendarAutoEnable'),off=$('googleCalendarAutoPause');
  if(on)on.disabled=!state.user||!state.calendarId||!state.baselineReady||state.autoActive||state.running||Date.now()>=state.expiresAt;
  if(off)off.disabled=!state.autoActive;
+ syncCalendarTimers();
 }
 function pauseAuto(message,{keepPreference=false}={}){
  if(!keepPreference&&state.user&&state.calendarId)localStorage.removeItem(autoKey());
@@ -504,7 +532,7 @@ async function handleClick(action){
   $('googleCalendarConfirm').disabled=true;
   const code=String(error?.message||error);
   if(code.includes('請先到「雲端記事與任務」登入')||code.includes('目前尚未登入已驗證的 Google 帳號')){
-   const guide=$('calendarLoginGuide');if(guide)guide.hidden=false;
+   const guide=$('calendarLoginGuide');if(guide)guide.hidden=false;syncCalendarTimers();
    safeMessage('請先登入 Google 帳號；已帶你前往「雲端記事與任務」。登入後返回設定，繼續授權日曆。');
    document.querySelector('[data-tab="cloud"]')?.click();
    return;
@@ -573,26 +601,16 @@ $('googleCalendarAutoEnable')?.addEventListener('click',()=>{
 $('googleCalendarAutoPause')?.addEventListener('click',()=>pauseAuto('已暫停自動同步。'));
 $('googleCalendarBackupNow')?.addEventListener('click',()=>$('downloadBackup')?.click());
 $('calendarLoginReturn')?.addEventListener('click',()=>{
- const guide=$('calendarLoginGuide');if(guide)guide.hidden=true;
+ const guide=$('calendarLoginGuide');if(guide)guide.hidden=true;syncCalendarTimers();
  document.querySelector('[data-tab="settings"]')?.click();
  safeMessage('已回到日曆設定。請按「連線 Google 日曆」繼續授權。');
 });
-// The embedded workspace signs in independently. Return to the setup as soon
-// as its visible sign-in state confirms success; never read credentials.
-setInterval(()=>{
- const guide=$('calendarLoginGuide'),frame=$('cloudWorkspace');
- if(!guide||guide.hidden||!frame?.contentDocument)return;
- try{
-  if(frame.contentDocument.getElementById('logout')?.disabled!==false)return;
-  guide.hidden=true;
-  document.querySelector('[data-tab="settings"]')?.click();
-  safeMessage('Google 帳號已登入。請按「連線 Google 日曆」繼續授權。');
- }catch{}
-},750);
-setInterval(()=>void runAutoSync(),AUTO_INTERVAL);
-document.addEventListener('visibilitychange',()=>{
- if(document.visibilityState==='visible')void runAutoSync({foreground:true});
+document.addEventListener('visibilitychange',calendarVisibilityChanged);
+window.addEventListener('pagehide',()=>{calendarPageSuspended=true;syncCalendarTimers();});
+window.addEventListener('pageshow',event=>{
+ if(event.persisted){calendarPageSuspended=false;calendarVisibilityChanged();}
 });
+syncCalendarTimers();
 
 // Candidate B: member-owned Google calendar, CRM-assigned shared tasks only.
 // No Firestore writes; Google-side edits never mutate shared tasks or bypass approval.
