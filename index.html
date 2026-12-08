@@ -329,6 +329,11 @@
  .home-dashboard h2 small{font-size:.73rem;font-weight:500;color:#52657b}
  .home-dashboard section{padding:6px 0;border-bottom:1px solid #e1e9f0}
  .settings-jumps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:6px 0}.settings-jumps button{min-height:44px;padding:5px;text-align:left}
+ .settings-extras{padding:0 10px}
+ .settings-extras>summary{display:flex;align-items:center;min-height:44px;font-weight:650;cursor:pointer}
+ .settings-extras>summary::before{content:"▸";margin-inline-end:6px}.settings-extras[open]>summary::before{content:"▾"}
+ .settings-extras-content{border-top:1px solid #e6edf2;padding:7px 0}
+ .settings-extras-content h3{margin:2px 0 7px}.settings-extras-content button{min-height:44px}
  .global-search{padding:8px 10px!important;background:#fff}
  .global-search .quick-quote-line{margin-bottom:6px}
  .global-search-filters{display:grid;grid-template-columns:repeat(6,minmax(44px,1fr));gap:4px;overflow:auto;margin:6px 0}
@@ -558,16 +563,17 @@
   <button class="secondary" type="button" data-cloud-setting="local">離線與版本資訊 ＞</button>
   <button class="secondary" type="button" id="settingsGoBackups">備份與還原 ＞</button>
  </div><section class="card" id="phoneNotificationSettings"><h3>手機通知</h3><button id="pushHostButton" type="button" class="secondary" aria-label="檢查或啟用 iPhone 系統通知">檢查手機通知</button><p id="pushHostStatus" class="cloud-push-status" role="status" aria-live="polite"></p></section>
-<div class="card" id="iphoneCalendarExport" style="margin:12px 0;background:#f7fafc">
-<h3>匯出至 iPhone 行事曆</h3>
+<details class="card settings-extras" id="settingsCalendarExport"><summary>匯出至 iPhone 行事曆</summary>
+<div class="settings-extras-content" id="iphoneCalendarExport">
 <p id="calendarExportSelectedDate" class="muted"></p>
 
 <div class="actions"><button id="calendarExportDay" type="button" class="secondary" data-calendar-ics="day">匯出選定日期待辦 .ics</button><button id="calendarExportAll" type="button" class="secondary" data-calendar-ics="all">匯出全部待辦 .ics</button></div>
 <p id="iphoneCalendarExportStatus" role="status" aria-live="polite" class="muted" hidden></p>
 <details class="help"><summary>使用說明</summary><p class="muted">以下匯出僅在這支手機產生 .ics 行程檔，不會上傳客戶資料、修改待辦或取得 Apple 行事曆權限。由本人選擇是否匯入，原生行事曆修改後不會自動回寫 CRM。</p><p class="muted">iPhone 可透過「檔案」分享 .ics 至「郵件」，開啟附件時選擇加入「行事曆」；此方式是單次匯入。真正自動雙向同步需連接有授權的 Google 日曆，不能直接從網頁讀寫私人 iCloud 行事曆。</p></details>
 </div>
-<div class="card" id="googleCalendarSync" style="margin:12px 0;background:#f7fafc">
-<h3>Google 日曆同步</h3>
+</details>
+<details class="card settings-extras" id="settingsCalendarGoogle"><summary>Google 日曆同步</summary>
+<div class="settings-extras-content" id="googleCalendarSync">
 <p class="muted">首次設定：連線 → 預覽確認 → 開啟同步。只使用你擁有的「鴻繽 CRM 待辦」日曆。</p>
 <div class="actions"><button type="button" id="googleCalendarConnect" class="secondary">① 連線 Google 日曆</button><button type="button" id="googleCalendarDisconnect" class="secondary">中斷連線</button></div>
 <div class="actions"><button type="button" id="googleCalendarCreate" class="secondary" disabled>建立我的專用日曆</button></div>
@@ -580,6 +586,7 @@
 <p id="googleCalendarAutoStatus" class="muted" role="status">切回 CRM 時立即核對。設定與資料會保留；重新載入或授權到期後，可能需要再按連線。</p>
 <details class="help"><summary>使用說明</summary><p class="muted">建立按鈕只在本人完成 Google 授權且確實沒有專用日曆時開放。會另外要求你確認，僅建立一個私人次要日曆；不會匯入、修改或刪除現有行程。</p><p class="muted">首次同步需預覽及確認。啟用後，切回 CRM 時立即核對，停留期間每 5 分鐘核對；關閉頁面後不會同步。衝突或錯誤會停止，不刪除行程。Google Calendar API 必須由帳號持有人開啟並同意 OAuth 權限；若未授權，既有 CRM 資料完全不受影響。</p></details>
 </div>
+</details>
 </section>
 <style>#panel-backup :is(.actions>button,.erp-import-actions>button){min-height:44px}#panel-backup .backup-tool-link{display:inline-flex;align-items:center;min-height:44px}#panel-backup .backup-advanced>details{margin:2px 0;border:0;box-shadow:none;background:transparent}#panel-backup .backup-advanced>details>summary{min-height:44px;align-content:center}#panel-backup .backup-advanced .actions{margin-bottom:8px}</style>
 <section class="panel" id="panel-backup" hidden>
@@ -643,7 +650,7 @@
  new MutationObserver(compactPushStatus).observe(pushStatus,{childList:true,characterData:true,subtree:true});
  compactPushStatus();
 </script>
-<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-audit11').catch(()=>{}))}</script>
+<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-audit11-settings').catch(()=>{}))}</script>
 </body></html>
 
 
