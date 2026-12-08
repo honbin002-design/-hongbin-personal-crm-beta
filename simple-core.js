@@ -1250,6 +1250,24 @@ function paintHomeSummary(summary){
 function cloudPost(type,data={}){
  $('cloudWorkspace')?.contentWindow?.postMessage({type,...data},location.origin);
 }
+let lotSuppliersMemo=null;
+window.honbinLotSupplierFor=code=>{
+ if(currentTab!=='cloud'||typeof code!=='string'||code.length>100)return '';
+ const key=x=>String(x??'').normalize('NFKC').trim().toLocaleLowerCase('zh-TW');
+ const masterRaw=raw(KEYS.master);
+ if(!lotSuppliersMemo||lotSuppliersMemo.raw!==masterRaw){
+  const values=new Map();
+  for(const product of getMaster().products){
+   if(!product||typeof product!=='object')continue;
+   const model=key(productModel(product));if(!model)continue;
+   const name=productSupplier(product),k=key(name);
+   if(!values.has(model))values.set(model,{k,name});
+   else if(values.get(model)?.k!==k)values.set(model,null);
+  }
+  lotSuppliersMemo={raw:masterRaw,values};
+ }
+ return lotSuppliersMemo.values.get(key(code))?.name||'';
+};
 let quickCatalogMemo=null;
 function catalogLookup(kind,query,customer,all,exact=false){
  const term=norm(String(query||'').normalize('NFKC')),who=norm(String(customer||'').normalize('NFKC'));
