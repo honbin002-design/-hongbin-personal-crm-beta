@@ -991,7 +991,12 @@ function rememberQuick(kind,key,record){
   line.append(open,pin);root.append(line);
  }
 }
+$('homeLocalQuick').onclick=()=>{
+ const toggle=$('localQuickSearch');toggle.open=!toggle.open;
+ if(toggle.open)$('localQuickQuery').focus({preventScroll:true});
+};
 $('localQuickSearch').addEventListener('toggle',()=>{
+ $('homeLocalQuick').setAttribute('aria-expanded',String($('localQuickSearch').open));
  if($('localQuickSearch').open)renderQuickSearch();
  else{clearTimeout(quickTimer);quickIndexMemo=null;$('localQuickResults').replaceChildren();}
 });

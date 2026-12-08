@@ -315,8 +315,8 @@
  #panel-cloud .cloudWorkspace{border:0;border-radius:0;background:transparent}
  #panel-cloud{padding:1px 0 0}
  .head+nav.nav>button{font-size:clamp(11px,3vw,14px);min-height:44px}
- #localQuickSearch:not([open]){box-shadow:none;border-radius:8px;padding-block:3px;margin-block:4px}
- #localQuickSearch summary{min-height:36px;align-content:center}
+ #localQuickSearch:not([open]){display:none}
+ #localQuickSearch summary{min-height:44px;align-content:center}
  .cloud-footer{display:flex;justify-content:flex-end;margin-top:4px}.cloud-footer button{min-height:44px}
  #phoneNotificationSettings #pushHostButton{min-height:44px}
 }
@@ -356,9 +356,10 @@
  #panel-cloud.quick-entry-host>.cloud-footer{display:none}
 }
 </style>
+<style>#localQuickSearch:not([open]){display:none}</style>
 </head>
 <body><div class="app">
-<header class="head app-heading"><h1>鴻繽科技 CRM</h1><div><button id="homeNavigate" type="button" class="secondary" aria-label="CRM 首頁">首頁</button><button id="homeNotifications" type="button" class="secondary" aria-label="通知">通知 <span id="homeUnread" hidden></span></button><button id="homeSettings" type="button" class="secondary" aria-label="設定">⚙</button></div></header>
+<header class="head app-heading"><h1>鴻繽科技 CRM</h1><div><button id="homeNavigate" type="button" class="secondary" aria-label="CRM 首頁">首頁</button><button id="homeLocalQuick" type="button" class="secondary" aria-label="本機快搜與常用資料" aria-expanded="false" aria-controls="localQuickSearch">快搜</button><button id="homeNotifications" type="button" class="secondary" aria-label="通知">通知 <span id="homeUnread" hidden></span></button><button id="homeSettings" type="button" class="secondary" aria-label="設定">⚙</button></div></header>
 <nav class="nav" aria-label="主要功能">
 <button type="button" data-tab="cloud" class="cloudTab active" aria-label="雲端記事與任務">雲端工作區</button>
 <button type="button" data-tab="customers">客戶管理</button>
@@ -373,7 +374,7 @@
 </nav>
 <main>
 <details class="card" id="localQuickSearch">
- <summary>本機快搜／常用資料</summary>
+ <summary>本機快搜／常用資料（收合）</summary>
  <label for="localQuickQuery">搜尋已在這台裝置的客戶、產品、報價或隨手記</label>
  <input id="localQuickQuery" type="search" placeholder="客戶名稱、品號、報價編號、記事標題">
  <div class="actions"><button id="localQuickRecent" class="secondary" type="button">最近查看</button><button id="localQuickPinned" class="secondary" type="button">我的置頂</button><button type="button" id="openSharedQuickSearch" class="secondary">搜尋已讀共用資料</button></div>
@@ -544,7 +545,7 @@
 <div class="card settings-heading"><h2>設定</h2></div>
  <div class="settings-jumps" aria-label="設定專區">
   <button class="secondary" type="button" data-cloud-setting="account">帳號與登入 ＞</button>
-  <button class="secondary" type="button" data-cloud-setting="defaults">預設記事簿、任務及訂貨 ＞</button>
+  <button class="secondary" type="button" data-cloud-setting="defaults" aria-label="預設記事簿、任務及訂貨">預設記事簿 ＞</button>
   <button class="secondary" type="button" data-cloud-setting="quick">快速操作偏好 ＞</button>
   <button class="secondary" type="button" data-cloud-setting="members">成員及權限 ＞</button>
   <button class="secondary" type="button" data-cloud-setting="health">密度、健康與用量 ＞</button>
@@ -615,7 +616,7 @@
 <button type="button" id="backToTop" aria-label="回到頁面最上方" title="回到最上方" hidden><span aria-hidden="true">↑</span> 回頂端</button>
 <!-- 舊版 Service Worker 相容註記：r73-fixes.js 只作識別，不載入舊功能。 -->
 <script src="./quote-vector-pdf.js?v=20261130-price-unit-20261118-ttf-margin-20261112-quote-letterhead-v3" defer></script>
-<script src="./simple-core.js?v=20261208-audit9-opt-quick3-compat2-timeline1-private1-cloud-home4-20261204-cell-fix-20261130-price-unit-20261112-push-content-20261112-letterhead-v3-20261028-calendar-backup" defer></script>
+<script src="./simple-core.js?v=20261208-audit11-opt-quick3-compat2-timeline1-private1-cloud-home4-20261204-cell-fix-20261130-price-unit-20261112-push-content-20261112-letterhead-v3-20261028-calendar-backup" defer></script>
 <script type="module" src="./owner-prices.mjs?v=20261022"></script>
 <script type="module" src="./calendar-ics-ui.mjs?v=20261208-audit7"></script>
 <script type="module" src="./calendar-google-sync-ui.mjs?v=20261208-audit7"></script>
@@ -631,7 +632,7 @@
  new MutationObserver(compactPushStatus).observe(pushStatus,{childList:true,characterData:true,subtree:true});
  compactPushStatus();
 </script>
-<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-audit9').catch(()=>{}))}</script>
+<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-audit11').catch(()=>{}))}</script>
 </body></html>
 
 
