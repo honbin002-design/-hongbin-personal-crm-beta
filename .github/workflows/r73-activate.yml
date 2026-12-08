@@ -123,11 +123,13 @@ jobs:
           npx playwright install --with-deps webkit chromium
       - name: Verify quote original layout, task time, Enter navigation, and seven modules
         run: |
+          export PORT=8765
           CRM_PRINT_TEST_FONT=/tmp/honbin-print-font.ttf node tests/r73-local-test-server.cjs >/tmp/r73-simple-http.log 2>&1 &
           pid=$!
           trap 'kill "$pid" || true' EXIT
           for check in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:8765/index.html -o /dev/null; then break; fi
+            if ! kill -0 "$pid" 2>/dev/null; then cat /tmp/r73-simple-http.log; exit 1; fi
             sleep 0.2
           done
           curl -fsS http://127.0.0.1:8765/index.html -o /dev/null
