@@ -407,6 +407,7 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
  #panel-notes>.card:has(.personal-note-tabs){border:0;box-shadow:none;background:transparent;padding:0;margin:0 0 5px}
 }
 </style>
+<style>#ownerPricePanel>summary{min-height:44px;display:flex;align-items:center;gap:7px}#ownerPricePanel>summary::before{content:"›";font-size:1.25em}#ownerPricePanel[open]>summary::before{transform:rotate(90deg)}#ownerPriceLoadStatus:empty{display:none}</style>
 </head>
 <body><div class="app">
 <header class="head app-heading"><h1>鴻繽科技 CRM</h1><div><button id="homeNavigate" type="button" class="secondary" aria-label="CRM 首頁">首頁</button><button id="homeLocalQuick" type="button" class="secondary" aria-label="本機快搜與常用資料" aria-expanded="false" aria-controls="localQuickSearch">快搜</button><button id="homeNotifications" type="button" class="secondary" aria-label="通知">通知 <span id="homeUnread" hidden></span></button><button id="homeSettings" type="button" class="secondary" aria-label="設定">⚙</button></div></header>
@@ -541,9 +542,10 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
 </section>
 <section class="panel" id="panel-products" hidden>
 <div class="card"><h2>產品資料</h2><div class="row"><input id="productSearch" type="search" placeholder="搜尋產品、型號、供應商或客戶"><button id="newProduct" type="button">＋ 新增產品</button></div><div id="productList"></div></div>
-<div class="card" id="ownerPricePanel" hidden>
- <h2>我的供應商進價</h2>
+<details class="card" id="ownerPricePanel" hidden>
+ <summary>我的供應商進價</summary>
  <p class="muted">只從伺服器讀取，僅已驗證的最高權限帳號可使用；不包含在共用主資料或本機 CRM 備份中。</p>
+ <p id="ownerPriceLoadStatus" role="status" aria-live="polite"></p><button type="button" class="secondary" id="ownerPriceRetry" hidden>重試讀取進價</button>
  <label for="ownerPriceSearch">搜尋供應商或品號</label><input id="ownerPriceSearch" type="search" autocomplete="off">
  <div id="ownerPriceList"></div>
  <button type="button" class="secondary" id="ownerPriceMore" hidden>再顯示 20 筆</button>
@@ -553,7 +555,7 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
   <div class="actions"><button id="ownerPricePreview" type="button" class="secondary">預覽進價</button><button id="ownerPriceImport" type="button" disabled>確認匯入我的進價</button></div>
   <p id="ownerPriceStatus" role="status" aria-live="polite">尚未選擇檔案。</p>
  </details>
-</div>
+</details>
 <div class="card editor" id="productEditor" hidden><h2 id="productEditorTitle">產品資料</h2><div class="grid">
 <div><label for="pdName">產品名稱</label><input id="pdName" list="productNames" placeholder="輸入或選取產品"></div>
 <div><label for="pdModel">產品品號／型號</label><input id="pdModel" list="productModels"></div>
@@ -678,7 +680,7 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
 <!-- 舊版 Service Worker 相容註記：r73-fixes.js 只作識別，不載入舊功能。 -->
 <script src="./quote-vector-pdf.js?v=20261130-price-unit-20261118-ttf-margin-20261112-quote-letterhead-v3" defer></script>
 <script src="./simple-core.js?v=20261208-audit12-regularquote1-opt-quick3-compat2-timeline1-private1-cloud-home4-20261204-cell-fix-20261130-price-unit-20261112-push-content-20261112-letterhead-v3-20261028-calendar-backup" defer></script>
-<script type="module" src="./owner-prices.mjs?v=20261022"></script>
+<script type="module" src="./owner-prices.mjs?v=20261208-ondemand1"></script>
 <script type="module" src="./calendar-ics-ui.mjs?v=20261208-audit7"></script>
 <script type="module" src="./calendar-google-sync-ui.mjs?v=20261208-idlecalendar1"></script>
 <script type="module">
