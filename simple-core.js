@@ -977,14 +977,48 @@ $('openSharedQuickSearch').onclick=()=>{
 for(const [id,mode] of [['localQuickRecent','recent'],['localQuickPinned','pinned']])$(id).onclick=()=>{quickMode=mode;$('localQuickQuery').value='';renderQuickSearch();};
 
 /* Input assistance: touch-friendly candidate list; users may still enter a new value. */
+let quoteProductMemo=null;
+const quoteProductKey=value=>norm(String(value??'').normalize('NFKC'));
+function quoteProductIndex(){
+ const master=raw(KEYS.master),quotes=raw(KEYS.quotes);
+ if(quoteProductMemo?.master===master&&quoteProductMemo?.quotes===quotes)return quoteProductMemo;
+ const index={master,quotes,names:[],models:[],byName:new Map(),byModel:new Map()};
+ const add=(key,map,display,p)=>{
+  const value=String(display||'').trim();if(!value)return;
+  key.push(value);const id=quoteProductKey(value),rows=map.get(id)||[];
+  rows.push(p);map.set(id,rows);
+ };
+ for(const p of productEntries()){
+  add(index.names,index.byName,productName(p),p);add(index.models,index.byModel,productModel(p),p);
+ }
+ for(const q of getQuotes())for(const line of q.items||[])if(line.name)index.names.push(line.name);
+ quoteProductMemo=index;return index;
+}
+function completeQuoteProduct(el){
+ if(!el?.matches('.it-name,.it-model'))return;
+ const item=el.closest('.items'),productValue=quoteProductKey(el.value);
+ if(!item||!productValue)return;
+ const index=quoteProductIndex(),byModel=el.classList.contains('it-model');
+ let matches=(byModel?index.byModel:index.byName).get(productValue)||[];
+ if(matches.length>1){
+  const hint=quoteProductKey(item.querySelector(byModel?'.it-name':'.it-model')?.value);
+  if(hint)matches=matches.filter(p=>quoteProductKey(byModel?productName(p):productModel(p))===hint);
+ }
+ if(matches.length!==1){if(matches.length>1)toast('有同名或同品號的多筆產品，請核對後自行填寫規格及單位。');return;}
+ const p=matches[0],fields={name:productName(p),model:productModel(p),spec:p.spec||p.specification||'',unit:p.unit??p.salesUnit??p.inventoryUnit??''};
+ for(const [name,value] of Object.entries(fields)){const field=item.querySelector('.it-'+name);if(field&&!field.value.trim()&&value)field.value=value;}
+ quoteEditorDirty=true;void saveQuoteLocalDraft();
+}
 function candidateValues(el){
- const id=el.id||'',cls=el.classList,m=getMaster(),qs=getQuotes();
+ const id=el.id||'',cls=el.classList;
  if(['qdCustomer','pCustomer','tCustomer','pdCustomer'].includes(id))return customerEntries().map(x=>x.name);
  if(id==='pdSupplier')return supplierEntries().map(supplierName);
- if(id==='pdName'||cls.contains('it-name'))return productEntries().map(productName).concat(qs.flatMap(q=>(q.items||[]).map(i=>i.name)));
- if(id==='pdModel'||cls.contains('it-model'))return productEntries().map(productModel);
- if(id==='qdDelivery')return qs.map(q=>q.fields?.qdDelivery);
- if(id==='qdPayment')return qs.map(q=>q.fields?.qdPayment);
+ if(cls.contains('it-name'))return quoteProductIndex().names;
+ if(id==='pdName')return productEntries().map(productName);
+ if(cls.contains('it-model'))return quoteProductIndex().models;
+ if(id==='pdModel')return productEntries().map(productModel);
+ if(id==='qdDelivery')return getQuotes().map(q=>q.fields?.qdDelivery);
+ if(id==='qdPayment')return getQuotes().map(q=>q.fields?.qdPayment);
  if(id==='pName')return getCRM().projects.map(p=>p.name);
  if(id==='tText')return getCRM().todos.map(t=>t.text);
  if(id==='cuContact')return customerEntries().map(c=>c.contact);
@@ -1006,11 +1040,12 @@ function showCandidates(el){
  box.style.top=(spaceBelow>180?Math.min(innerHeight-240,rect.bottom+3):Math.max(4,rect.top-Math.min(240,results.length*47+8)))+'px';
  box.replaceChildren(...results.map(v=>{const b=document.createElement('button');b.type='button';b.role='option';b.textContent=v;b.addEventListener('pointerdown',e=>e.preventDefault());b.onclick=()=>{
     el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));
-    if(el.classList.contains('it-name')){const product=productEntries().find(p=>norm(productName(p))===norm(v));const card=el.closest('.items');if(card&&product){const model=card.querySelector('.it-model'),spec=card.querySelector('.it-spec');if(model&&!model.value)model.value=productModel(product);if(spec&&!spec.value)spec.value=product.spec||''}}
+
     hideCandidates();el.focus()
   };return b}));
  box.hidden=false;suggestionTarget=el;
 }
+$('quoteItems').addEventListener('change',e=>completeQuoteProduct(e.target));
 document.addEventListener('focusin',e=>{if(e.target.matches('input')&&!e.target.matches('[type=date],[type=time],[type=number],[type=file]'))showCandidates(e.target)});
 document.addEventListener('input',e=>{if(e.target===suggestionTarget||candidateValues(e.target).length)showCandidates(e.target)});
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#smartSuggestions')&&!e.target.closest('input'))hideCandidates()});
@@ -1179,7 +1214,7 @@ for(const button of document.querySelectorAll('[data-quick-kind]'))button.onclic
 for(const button of document.querySelectorAll('[data-home-tab]'))button.onclick=()=>openTab(button.dataset.homeTab);
 for(const button of document.querySelectorAll('[data-home-view]'))button.onclick=()=>openHomeView(button.dataset.homeView,button.dataset.homeMetric);
 let searchOrigin=null,searchRecordScroll=0,pendingSearchScroll=null,globalSearchMode='all',globalSearchTicket=0,globalSearchTimer=0,globalRows=[],searchRecordOpen=false;
-const resultLabels={customers:'客戶',products:'產品',notes:'記事',tasks:'任務',orders:'訂貨',quotes:'報價',suppliers:'供應商'};
+const resultLabels={customers:'客戶',products:'產品',notes:'共用記事／隨手記','private-notes':'私人記事',tasks:'任務',orders:'訂貨',quotes:'報價',suppliers:'供應商'};
 const localSearchKinds={customer:'customers',product:'products',note:'notes',quote:'quotes',supplier:'suppliers'};
 function useHomeSearch(){
  searchOrigin={tab:currentTab,scroll:window.scrollY};
@@ -1196,7 +1231,7 @@ function renderGlobalSearch(request=false){
    if(!kind||globalSearchMode!=='all'&&kind!==globalSearchMode)continue;
    (groups[kind]??=[]).push({kind,title:item.title,local:item});
   }
-  for(const item of globalRows)if(globalSearchMode==='all'||item.kind===globalSearchMode)(groups[item.kind]??=[]).push(item);
+  for(const item of globalRows)if(globalSearchMode==='all'||item.kind===globalSearchMode||globalSearchMode==='notes'&&item.kind==='private-notes')(groups[item.kind]??=[]).push(item);
  }
  for(const [kind,group] of Object.entries(groups)){
   const heading=document.createElement('h3');heading.textContent=resultLabels[kind]||kind;root.append(heading);
@@ -1234,7 +1269,7 @@ function restoreSearchAfterResults(ticket){
 $('globalSearchInput').addEventListener('input',()=>{pendingSearchScroll=null;});
 $('globalRecordBack').onclick=backToGlobalSearch;
 $('closeGlobalSearch').onclick=()=>{searchRecordOpen=false;$('globalRecordBack').hidden=true;openTab(searchOrigin?.tab||'home');requestAnimationFrame(()=>window.scrollTo(0,searchOrigin?.scroll||0));};
-$('globalSearchInput').oninput=()=>{globalRows=[];renderGlobalSearch();clearTimeout(globalSearchTimer);globalSearchTimer=setTimeout(()=>renderGlobalSearch(true),160);};
+$('globalSearchInput').oninput=()=>{globalSearchTicket++;globalRows=[];renderGlobalSearch();clearTimeout(globalSearchTimer);globalSearchTimer=setTimeout(()=>renderGlobalSearch(true),160);};
 $('clearGlobalSearch').onclick=()=>{$('globalSearchInput').value='';globalRows=[];renderGlobalSearch(true);};
 for(const b of document.querySelectorAll('[data-search-type]'))b.onclick=()=>{globalSearchMode=b.dataset.searchType;globalRows=[];renderGlobalSearch(true);};
 $('homeSearchOpen').onclick=useHomeSearch;
@@ -1255,7 +1290,7 @@ window.addEventListener('message',event=>{
  if(data.type==='HONBIN_HOME_SUMMARY'){homeSummary=data.summary||{};paintHomeSummary(homeSummary);return;}
  if(data.type==='HONBIN_INVALIDATE_CLOUD_CACHE_VIEW'){globalSearchTicket++;globalRows=[];homeSummary=null;paintHomeSummary({});if(currentTab==='search')renderGlobalSearch();return;}
  if(data.type==='HONBIN_GLOBAL_CACHED_RESULTS'&&data.ticket===globalSearchTicket&&currentTab==='search'){
-  globalRows=(Array.isArray(data.rows)?data.rows:[]).slice(0,45).filter(x=>x&&typeof x.title==='string'&&['notes','tasks','orders'].includes(x.kind));
+  globalRows=(Array.isArray(data.rows)?data.rows:[]).slice(0,45).filter(x=>x&&typeof x.title==='string'&&['notes','private-notes','tasks','orders'].includes(x.kind));
   renderGlobalSearch();restoreSearchAfterResults(data.ticket);
   if(Number.isFinite(data.at)&&data.at>0)$('globalSearchStatus').textContent+=' 最後讀取：'+new Date(data.at).toLocaleString('zh-TW');
   return;
