@@ -124,7 +124,7 @@ if(feedbackConfirm)feedbackConfirm.onclick=()=>{importantFeedback.shift();showIm
 window.honbinWorkspaceFeedback=(source,kind,message)=>{
  if(source!==$('cloudWorkspace').contentWindow||!['clear','routine','important'].includes(kind))return false;
  if(kind==='clear'){for(let i=importantFeedback.length-1;i>=0;i--)if(importantFeedback[i].source==='workspace')importantFeedback.splice(i,1);showImportantFeedback();return true;}
- if(currentTab!=='cloud')return false;
+ if(currentTab!=='cloud'&&kind==='routine')return true;
  toast(message,{important:kind==='important',source:'workspace'});return true;
 };
 // Separate, read-only record views with a simple back trail; no persisted navigation state.
