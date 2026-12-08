@@ -1370,6 +1370,23 @@ function catalogLookup(kind,query,customer,all,exact=false){
  const rows=hasCommon&&!all?common:[...common,...others].slice(0,35);
  return {rows,common:hasCommon};
 }
+let partMasterLoader=null,partMasterInstance=null;
+function allowPartMaster(source){
+ return currentTab==='cloud'&&source===$('cloudWorkspace').contentWindow&&!backupHostMode&&!privateNoteHostMode;
+}
+window.honbinPartMaster=async source=>{
+ if(!allowPartMaster(source)||!window.crypto?.subtle)throw Error('請從 CRM 雲端記事開啟。');
+ if(!partMasterLoader)partMasterLoader=import('./crm-part-master-adapter.mjs?v=20261208-partLinks1').catch(err=>{partMasterLoader=null;throw err;});
+ const {partMasterAdapter}=await partMasterLoader;
+ if(!allowPartMaster(source))throw Error('雲端工作區已離開。');
+ if(!partMasterInstance)partMasterInstance=partMasterAdapter({allowed:()=>allowPartMaster(source),readMaster:()=>{
+  const m=getMaster();
+  return {revision:raw(KEYS.master),customers:m.customers,products:m.products,customerPrices:m.customerPrices};
+ }});
+ const result=await partMasterInstance.load();
+ if(!allowPartMaster(source))throw Error('雲端工作區已離開。');
+ return result;
+};
 function quickFormContext(context){
  const customer=context.customer?String(context.customer).slice(0,130):'';
  const product=context.product||null;
