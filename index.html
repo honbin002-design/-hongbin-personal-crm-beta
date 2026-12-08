@@ -581,8 +581,9 @@
 <details class="help"><summary>使用說明</summary><p class="muted">建立按鈕只在本人完成 Google 授權且確實沒有專用日曆時開放。會另外要求你確認，僅建立一個私人次要日曆；不會匯入、修改或刪除現有行程。</p><p class="muted">首次同步需預覽及確認。啟用後，切回 CRM 時立即核對，停留期間每 5 分鐘核對；關閉頁面後不會同步。衝突或錯誤會停止，不刪除行程。Google Calendar API 必須由帳號持有人開啟並同意 OAuth 權限；若未授權，既有 CRM 資料完全不受影響。</p></details>
 </div>
 </section>
+<style>#panel-backup :is(.actions>button,.erp-import-actions>button){min-height:44px}#panel-backup .backup-tool-link{display:inline-flex;align-items:center;min-height:44px}#panel-backup .backup-advanced>details{margin:2px 0;border:0;box-shadow:none;background:transparent}#panel-backup .backup-advanced>details>summary{min-height:44px;align-content:center}#panel-backup .backup-advanced .actions{margin-bottom:8px}</style>
 <section class="panel" id="panel-backup" hidden>
-<div class="card"><div class="actions"><button id="openCloudPrivateBackup" class="secondary" type="button">私人記事及附件備份</button></div><h2>完整資料備份</h2><p>包含本人可讀取的雲端記事、任務、訂貨及本機資料。備份後請執行檔案驗證。</p><div class="actions"><a id="openCloudBackup" class="backup-tool-link" href="/honbin-crm-auth-test/workspace-v2.html?v=20261208-refine#crm-backup-advanced">進階：移轉備份與檔案驗證</a></div></div><div class="card"><h2>本機儲存與備份</h2>
+<div class="card"><h2>備份與還原</h2>
 <p>資料直接儲存在這台 iPhone 的瀏覽器。請定期備份到「檔案」或 iCloud Drive，避免更換手機或清除 Safari 資料時遺失。</p>
 <div id="storageStatus" class="muted"></div>
 <div class="actions"><button id="downloadBackup">下載 CRM 備份檔</button></div>
@@ -590,15 +591,19 @@
 <label for="restoreFile">選取備份 JSON 檔</label><input id="restoreFile" type="file" accept="application/json,.json">
 <div class="actions"><button id="restoreBackup" class="secondary">確認還原備份</button></div>
 <div class="note">舊版已儲存的 CRM 文字資料仍保留；新版不顯示的舊功能資料也會一併備份。不包含舊名片照片 IndexedDB 附件。</div>
-<h3>ERP 主資料匯入（僅在此 iPhone）</h3>
+</div>
+<div class="card"><h3>私人記事及附件</h3><div class="actions"><button id="openCloudPrivateBackup" class="secondary" type="button">私人記事備份／還原</button></div></div>
+<div class="card backup-advanced"><details id="backupCloudAdvanced" class="help"><summary>進階救援工具</summary><p class="muted">移轉備份包含本人可讀取的雲端記事、任務、訂貨及本機資料；備份後請執行檔案驗證。</p><div class="actions"><a id="openCloudBackup" class="backup-tool-link" href="/honbin-crm-auth-test/workspace-v2.html?v=20261208-refine#crm-backup-advanced">進階：移轉備份與檔案驗證</a></div></details>
+<details id="backupImportAdvanced" class="help"><summary>ERP 主資料匯入（僅在此裝置）</summary>
+
 <p class="muted">使用提供的「鴻繽CRM_ERP主資料匯入」JSON 檔。先下載上方 CRM 備份檔，再選擇匯入檔預覽；匯入時以 ERP 供應商及產品為主，原本不在 ERP 內的舊產品會保留並標示待核對。這不是「還原備份」，不會清除既有報價、專案與待辦。</p>
 <label for="erpImportFile">選擇 ERP 主資料匯入 JSON 檔</label><input id="erpImportFile" type="file" accept=".json,application/json">
 <div class="erp-import-actions"><button id="erpPreviewImport" class="secondary" type="button">預覽主資料匯入</button></div>
 <div id="erpImportStatus" class="erp-import-note" role="status" aria-live="polite">尚未選擇匯入檔。</div>
 <label class="erp-confirm-label"><input id="erpBackupConfirmed" type="checkbox"><span>我已下載並保存 CRM 備份，了解匯入會更換供應商與 ERP 產品清單。</span></label>
 <div class="erp-import-actions"><button id="erpApplyImport" type="button" disabled>確認匯入 ERP 主資料</button></div>
-<div class="crm-reset">
-<h3>清除本機 CRM 資料（重新匯入前使用）</h3>
+</details>
+<details id="backupResetAdvanced" class="help crm-reset"><summary>清除本機 CRM 資料（進階）</summary>
 <p class="warn">此操作只針對本 CRM 的已知本機文字資料，不會清除整個 Safari 或其他 GitHub Pages 專案。無法單靠 ERP 匯入檔恢復報價單、專案、待辦、隨手記及追蹤紀錄。舊名片圖片的 IndexedDB 附件不在這次清除範圍內。</p>
 <label for="resetScope">選擇要清除的範圍</label>
 <select id="resetScope">
@@ -612,7 +617,7 @@
 <input id="resetPhrase" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="先選擇清除範圍">
 <div class="actions"><button id="resetCrmData" type="button" class="danger" disabled>清除選定的 CRM 資料</button></div>
 <div id="resetStatus" class="erp-import-note" role="status" aria-live="polite"></div>
-</div>
+</details>
 </div>
 </section>
 </main><datalist id="customerNames"></datalist><datalist id="supplierNames"></datalist><datalist id="productNames"></datalist><datalist id="productModels"></datalist>
