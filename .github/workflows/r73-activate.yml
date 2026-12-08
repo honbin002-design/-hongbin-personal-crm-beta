@@ -34,7 +34,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -126,5 +126,10 @@ jobs:
           CRM_PRINT_TEST_FONT=/tmp/honbin-print-font.ttf node tests/r73-local-test-server.cjs >/tmp/r73-simple-http.log 2>&1 &
           pid=$!
           trap 'kill "$pid" || true' EXIT
+          for check in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8765/index.html -o /dev/null; then break; fi
+            sleep 0.2
+          done
+          curl -fsS http://127.0.0.1:8765/index.html -o /dev/null
           CRM_PRINT_TEST_FONT=/tmp/honbin-print-font.ttf node tests/r73-simple-acceptance.cjs
 
