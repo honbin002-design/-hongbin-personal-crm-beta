@@ -621,12 +621,52 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
  <iframe id="cloudWorkspace" class="cloudWorkspace" title="鴻繽 CRM 雲端記事與任務" loading="eager" scrolling="no" src="/honbin-crm-auth-test/workspace-v2.html?embedded=1&v=20261208-lotPicker2" data-src="/honbin-crm-auth-test/workspace-v2.html?embedded=1&v=20261208-lotPicker2"></iframe>
  <div class="cloud-footer"><button id="cloudBackToTop" type="button" class="weak">↑ 回頂端</button></div>
 </section>
+<style>
+/* Static help is available offline, without opening the cloud workspace. */
+.crm-settings-guide{margin:6px 0 8px;padding:0 10px;border:1px solid #d6e3ec;border-radius:10px;background:#fff}
+.crm-settings-guide summary{min-height:44px;padding:10px 2px;line-height:1.45;cursor:pointer;color:#214660;font-weight:700}
+.crm-settings-guide summary:focus-visible{outline:2px solid #1c527b;outline-offset:1px;border-radius:4px}
+.crm-settings-guide .guide-intro{margin:0 0 4px;color:#4b5e6d;font-size:.9rem;line-height:1.5}
+.crm-settings-guide .guide-topic{border-top:1px solid #e1eaf0}
+.crm-settings-guide .guide-topic summary{font-size:.95rem}
+.crm-settings-guide .guide-topic ul{margin:0 0 10px;padding-inline-start:1.2em;font-size:.91rem;line-height:1.55;overflow-wrap:anywhere}
+.crm-settings-guide .guide-topic li+li{margin-top:4px}
+</style>
 <section class="panel" id="panel-settings" hidden>
 <div class="card settings-heading"><h2>設定</h2></div>
  <div class="settings-jumps" aria-label="設定專區">
   <button class="secondary" type="button" data-cloud-setting="shared">共用雲端設定 ＞</button>
   <button class="secondary" type="button" id="settingsGoBackups">備份與還原 ＞</button>
- </div><section class="card" id="phoneNotificationSettings"><h3>手機通知</h3><button id="pushHostButton" type="button" class="secondary" aria-label="檢查或啟用 iPhone 系統通知">檢查手機通知</button><p id="pushHostStatus" class="cloud-push-status" role="status" aria-live="polite"></p></section>
+ </div>
+ <details id="crmSettingsGuide" class="crm-settings-guide" aria-labelledby="crmGuideTitle">
+  <summary id="crmGuideTitle">操作說明</summary>
+  <p class="guide-intro">點開想用的功能，就能看到入口和操作步驟。</p>
+  <details class="guide-topic" name="crm-guide-topic"><summary>首頁與快速操作</summary>
+   <ul><li>右上「快搜」可查這台裝置已有的客戶、產品、報價或隨手記。</li><li>首頁可直接開「快速記事、快速訂貨、快速任務、快速報價」的表單，不用先進列表。</li></ul>
+  </details>
+  <details class="guide-topic" name="crm-guide-topic"><summary>隨手記與雲端記事</summary>
+   <ul><li><strong>私人記事：</strong>從「隨手記 → 記事」新增或搜尋，資料留在本機；需要換機時先備份。</li><li><strong>共用記事：</strong>從「雲端記事」選記事簿，再新增或點入查看。找不到「編輯」時，先確認群組和帳號權限。</li></ul>
+  </details>
+  <details class="guide-topic" name="crm-guide-topic"><summary>任務與訂貨</summary>
+   <ul><li><strong>任務：</strong>「雲端記事 → 任務」。選群組後可查待辦；點入單筆查看內容，再依權限回覆、完成或審核。</li><li><strong>訂貨：</strong>按「快速訂貨」，填客戶、品號和數量，再選「已訂」或「待訂」送出。「存草稿」不會送出。</li></ul>
+  </details>
+  <details class="guide-topic" name="crm-guide-topic"><summary>進出貨 Lot 與批號結餘</summary>
+   <ul><li>「雲端記事 → Lot 紀錄」切換進貨或出貨，再點「＋ 新增」。品號或批號可選候選，也可手填；儲存前核對日期與數量。</li><li>先選「查詢依據」再輸入關鍵字；「Lot 結餘」點單筆可看出貨明細。結餘只按 CRM 已登錄的進出貨計算，不是 ERP 即時庫存。</li><li>出貨完成後按銷貨日期匯出；補匯選原銷貨日期，先查看是否已標記匯出。</li></ul>
+  </details>
+  <details class="guide-topic" name="crm-guide-topic"><summary>報價單</summary>
+   <ul><li>從「報價單」或「快速報價」進入，選客戶、填品項、單價與最低訂購量（MOQ）。</li><li>先存草稿或預覽，確認價格及列印版面後再自行分享，不會因預覽而寄給客戶。</li></ul>
+  </details>
+  <details class="guide-topic" name="crm-guide-topic"><summary>客戶、供應商、產品與專案</summary>
+   <ul><li>從首頁各功能查找基本資料；完整公司名稱在「客戶管理」或「供應商」查看。</li><li>「專案追蹤」用來查看與記錄進度。首頁「庫存查詢」目前未開放。</li></ul>
+  </details>
+  <details class="guide-topic" name="crm-guide-topic"><summary>待辦日曆與通知</summary>
+   <ul><li>在「待辦日曆」選日期查看待辦。在右上「通知」點消息查看；手機通知可從「設定 → 手機通知」檢查。</li><li>從設定匯出至 iPhone 行事曆是單次匯入，在 iPhone 改動不會自動回寫 CRM。</li></ul>
+  </details>
+  <details class="guide-topic" name="crm-guide-topic"><summary>備份、離線與權限</summary>
+   <ul><li>從「設定 → 備份與還原」開啟工具；還原前先確認檔案來源與日期。</li><li>離線時，先前已讀取且保存在這台裝置的共用資料可唯讀查看；未下載的附件需等網路恢復。</li><li>群組或帳號設定請進「共用雲端設定」。看不到群組或功能時，先核對登入帳號，不必清除資料。</li></ul>
+  </details>
+ </details>
+ <section class="card" id="phoneNotificationSettings"><h3>手機通知</h3><button id="pushHostButton" type="button" class="secondary" aria-label="檢查或啟用 iPhone 系統通知">檢查手機通知</button><p id="pushHostStatus" class="cloud-push-status" role="status" aria-live="polite"></p></section>
 <details class="card settings-extras" id="settingsCalendarExport"><summary>匯出至 iPhone 行事曆</summary>
 <div class="settings-extras-content" id="iphoneCalendarExport">
 <p id="calendarExportSelectedDate" class="muted"></p>
@@ -719,7 +759,7 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
  new MutationObserver(compactPushStatus).observe(pushStatus,{childList:true,characterData:true,subtree:true});
  compactPushStatus();
 </script>
-<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261208-feedbackReconnect1').catch(()=>{}))}</script>
+<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261209-settingsGuide1').catch(()=>{}))}</script>
 </body></html>
 
 

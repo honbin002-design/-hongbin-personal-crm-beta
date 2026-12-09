@@ -1,5 +1,5 @@
 /* R73 simplified seven-module service worker. No legacy script injection. */
-const CACHE='hongbin-crm-shell-20261208-audit24-feedbackReconnect1';
+const CACHE='hongbin-crm-shell-20261209-settingsGuide1';
 const CORE=['./','./index.html','./simple-core.js','./simple-core.js?v=20261208-quoteTouch1','./simple-core.js?v=20261208-cloudSettings1','./simple-core.js?v=20261208-supplierRows1','./simple-core.js?v=20261208-partLinks1','./simple-core.js?v=20261208-recordLinks1','./simple-core.js?v=20261208-uiFeedback1','./simple-core.js?v=20261208-uiFeedbackCompat1','./simple-core.js?v=20261208-feedbackReconnect1','./crm-part-master-adapter.mjs?v=20261208-partLinks1','./crm-local-records.mjs','./calendar-ics-ui.mjs','./calendar-ics-export.mjs','./calendar-google-sync-ui.mjs','./calendar-google-sync-ui.mjs?v=20261208-mainmenu1','./calendar-sync-core.mjs','./calendar-assigned-tasks-v1.mjs','./owner-prices.mjs','./owner-prices.mjs?v=20261208-ondemand1','./quote-vector-pdf.js','./quote-letterhead-20261112-v3.png','./crm-push-setup.mjs','./push-public-config.json','./manifest.webmanifest'];
 self.addEventListener('install',event=>{event.waitUntil(
   caches.open(CACHE).then(c=>c.addAll(CORE.map(url=>new Request(url,{cache:'reload'})))).then(()=>self.skipWaiting())
