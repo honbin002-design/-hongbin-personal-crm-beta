@@ -663,10 +663,19 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
    <ul><li>在「待辦日曆」選日期查看待辦。在右上「通知」點消息查看；手機通知可從「設定 → 手機通知」檢查。</li><li>從設定匯出至 iPhone 行事曆是單次匯入，在 iPhone 改動不會自動回寫 CRM。</li></ul>
   </details>
   <details class="guide-topic" name="crm-guide-topic"><summary>備份、離線與權限</summary>
-   <ul><li>從「設定 → 備份與還原」開啟工具；還原前先確認檔案來源與日期。</li><li>離線時，先前已讀取且保存在這台裝置的共用資料可唯讀查看；未下載的附件需等網路恢復。</li><li>群組或帳號設定請進「共用雲端設定」。看不到群組或功能時，先核對登入帳號，不必清除資料。</li></ul>
+   <ul><li>從「設定 → 備份與還原」開啟工具。要讓成員選品號與客戶，用「成員主資料（無價格）」，不要交出整份備份。</li><li>離線時，先前已讀取且保存在這台裝置的共用資料可唯讀查看；未下載的附件需等網路恢復。</li><li>群組或帳號設定請進「共用雲端設定」。看不到群組或功能時，先核對登入帳號，不必清除資料。</li></ul>
   </details>
  </details>
  <section class="card" id="phoneNotificationSettings"><h3>手機通知</h3><button id="pushHostButton" type="button" class="secondary" aria-label="檢查或啟用 iPhone 系統通知">檢查手機通知</button><p id="pushHostStatus" class="cloud-push-status" role="status" aria-live="polite"></p></section>
+ <details class="card settings-extras" id="memberMasterSettings"><summary>成員主資料（無價格）</summary>
+  <div class="settings-extras-content">
+   <p class="muted">讓成員的手機也能選客戶、供應商及品號。只匯出基本資料，不含成本、售價、報價、聯絡人或私人記事；不會同步到雲端。</p>
+   <div class="actions"><button id="memberMasterExportPreview" type="button" class="secondary">預覽匯出</button><button id="memberMasterExportSave" type="button" disabled>下載成員主資料</button></div>
+   <label for="memberMasterFile">成員匯入：選擇收到的主資料檔</label><input id="memberMasterFile" type="file" accept=".json,application/json">
+   <div class="actions"><button id="memberMasterImportPreview" type="button" class="secondary">預覽匯入</button><button id="memberMasterImportApply" type="button" disabled>確認匯入</button></div>
+   <p id="memberMasterStatus" class="muted" role="status" aria-live="polite"></p>
+  </div>
+ </details>
 <details class="card settings-extras" id="settingsCalendarExport"><summary>匯出至 iPhone 行事曆</summary>
 <div class="settings-extras-content" id="iphoneCalendarExport">
 <p id="calendarExportSelectedDate" class="muted"></p>
@@ -743,7 +752,7 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
 </div>
 <!-- 舊版 Service Worker 相容註記：r73-fixes.js 只作識別，不載入舊功能。 -->
 <script src="./quote-vector-pdf.js?v=20261130-price-unit-20261118-ttf-margin-20261112-quote-letterhead-v3" defer></script>
-<script src="./simple-core.js?v=20261208-feedbackReconnect1" defer></script>
+<script src="./simple-core.js?v=20261209-memberMaster1" defer></script>
 <script type="module" src="./owner-prices.mjs?v=20261208-ondemand1"></script>
 <script type="module" src="./calendar-ics-ui.mjs?v=20261208-audit7"></script>
 <script type="module" src="./calendar-google-sync-ui.mjs?v=20261208-mainmenu1"></script>
@@ -759,7 +768,7 @@ html.cloud-note-dock-open #cloudBackToTop,html.cloud-note-dock-open #refreshClou
  new MutationObserver(compactPushStatus).observe(pushStatus,{childList:true,characterData:true,subtree:true});
  compactPushStatus();
 </script>
-<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261209-settingsGuide1').catch(()=>{}))}</script>
+<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20261209-memberMaster1').catch(()=>{}))}</script>
 </body></html>
 
 

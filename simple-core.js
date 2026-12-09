@@ -1298,6 +1298,139 @@ $('saveNote').onclick=saveNote;$('cancelNote').onclick=cancelNote;
 $('recordDetailDelete').onclick=deleteViewedNote;
 $('recordDetailCopyQuote').onclick=copyViewedQuote;
 $('downloadBackup').onclick=backup;$('restoreBackup').onclick=restore;
+function memberMasterModel(){
+ const format='honbin-crm-member-master', limit=20000;
+ const names=['customers','suppliers','products'];
+ const fields={customers:{name:150,shortName:80},suppliers:{name:150,shortName:80},products:{name:150,model:100,supplierName:150,customerName:150,unit:20}};
+ const key=s=>String(s??'').normalize('NFKC').trim().toLowerCase().replace(/[\s　]+/g,'');
+ const obj=o=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&[Object.prototype,null].includes(Object.getPrototypeOf(o));
+ const str=(v,n)=>typeof v==='string'&&v.trim().length<=n&&!/[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/u.test(v)?v.trim():'';
+ const arr=v=>Array.isArray(v)?v:[];
+ const sameKeys=(a,b)=>Object.keys(a).length===b.length&&b.every(k=>Object.prototype.hasOwnProperty.call(a,k));
+ const productKey=p=>JSON.stringify(p.model?[key(p.supplierName),key(p.model)]:[key(p.supplierName),'',key(p.name),key(p.customerName)]);
+ const supplierName=x=>x?.name||x?.supplierName||x?.company;
+ function aliases(rows){
+   const m=new Map();
+   const put=(x,n)=>{const k=key(x);if(!k)return;if(!m.has(k))m.set(k,n);else if(m.get(k)!==n)m.set(k,'');};
+   rows.forEach(r=>{put(r.name,r.name);put(r.shortName,r.name);});
+   return val=>m.get(key(val))||'';
+ }
+ function make(master={},customersSource=[]){
+   const records={};for(const kind of ['customers','suppliers']){
+    const used=new Set(),source=kind==='customers'?arr(customersSource):arr(master.suppliers);
+    records[kind]=source.flatMap(x=>{
+      const name=str(kind==='suppliers'?supplierName(x):x?.name,150), k=key(name);
+      if(!k||used.has(k))return [];
+      used.add(k);return [{name,shortName:str(x?.shortName||x?.alias||x?.abbreviation,80)}];
+    });
+   }
+   const findSupplier=aliases(records.suppliers),findCustomer=aliases(records.customers),seen=new Set();
+   records.products=arr(master.products).flatMap(x=>{
+    const model=str(x?.model||x?.productNo||x?.partNo||x?.code,100);
+    const name=str(x?.name||x?.productName||x?.materialName,150)||model;
+    if(!name)return [];
+    const product={name,model,supplierName:findSupplier(x?.supplierName||x?.supplier||x?.supplierShortName),
+      customerName:findCustomer(x?.customerName||x?.customer),unit:str(x?.unit||x?.salesUnit||x?.inventoryUnit,20)};
+    const k=productKey(product);if(seen.has(k))return [];seen.add(k);return [product];
+   });
+   return validate({format,version:1,...records});
+ }
+ function validate(x){
+   if(!obj(x)||!sameKeys(x,['format','version',...names])||x.format!==format||x.version!==1)throw Error('請選擇「鴻繽 CRM 成員主資料」檔，不可用整份備份。');
+   const out={format,version:1};
+   for(const k of names){
+    if(!Array.isArray(x[k])||x[k].length>limit)throw Error('檔案的資料筆數或格式不正確。');
+    const seen=new Set(),cols=Object.keys(fields[k]);
+    out[k]=x[k].map(r=>{
+      if(!obj(r)||!sameKeys(r,cols))throw Error('檔案含非基本資料欄位，未匯入。');
+      const row={};
+      for(const c of cols){
+       if(typeof r[c]!=='string'||r[c]!==str(r[c],fields[k][c]))throw Error('有欄位超長或格式不正確，未匯入。');
+       row[c]=r[c];
+      }
+      const id=k==='products'?productKey(row):key(row.name);
+      if(!key(row.name)||seen.has(id))throw Error('檔案有重複或空白資料，未匯入。');
+      seen.add(id);return row;
+    });
+   }
+   const sup=new Set(out.suppliers.map(x=>key(x.name))),cust=new Set(out.customers.map(x=>key(x.name)));
+   if(out.products.some(p=>(p.supplierName&&!sup.has(key(p.supplierName)))||(p.customerName&&!cust.has(key(p.customerName)))))throw Error('產品與公司對應不完整，未匯入。');
+   return out;
+ }
+ function merge(input,current={},existingCustomers=[]){
+   const v=validate(input), next={...current},added={},skipped={};
+   const resolveSupplier=aliases([...arr(current.suppliers).map(s=>({name:supplierName(s),shortName:s?.shortName})),...v.suppliers]);
+   const canonicalSupplier=p=>{const n=p.supplierName||p.supplier||p.supplierShortName;return resolveSupplier(n)||n;};
+   const known={
+    customers:new Set([...arr(current.customers),...arr(existingCustomers)].map(x=>key(x?.name))),
+    suppliers:new Set(arr(current.suppliers).map(x=>key(supplierName(x)))),
+    products:new Set(arr(current.products).filter(x=>x&&typeof x==='object').map(x=>productKey({
+      model:x.model||x.productNo||x.partNo||x.code,name:x.name||x.productName||x.materialName,
+      supplierName:canonicalSupplier(x),customerName:x.customerName||x.customer
+    })))
+   };
+   for(const k of names){
+    const incoming=v[k].filter(x=>!known[k].has(k==='products'?productKey(x):key(x.name)));
+    next[k]=[...arr(current[k]),...incoming];added[k]=incoming.length;skipped[k]=v[k].length-incoming.length;
+   }
+   return {next,added,skipped,total:names.reduce((n,k)=>n+added[k],0)};
+ }
+ return Object.freeze({make,validate,merge,names});
+}
+// Member master transfer: one allowlisted device file; no sync or price service.
+const crmMemberMaster=memberMasterModel();
+let crmMemberImportPreview=null,crmMemberExportPreview=null,crmMemberImportSequence=0,crmMemberApplying=false;
+const crmMemberNames={customers:'客戶',suppliers:'供應商',products:'產品'};
+const memberCounts=m=>crmMemberMaster.names.map(k=>crmMemberNames[k]+' '+(Array.isArray(m[k])?m[k].length:m[k])+' 筆').join('、');
+const memberStatus=msg=>{$('memberMasterStatus').textContent=msg;};
+$('memberMasterExportPreview').onclick=()=>{
+ try{
+  crmMemberExportPreview=crmMemberMaster.make(getMaster(),customerEntries());
+  $('memberMasterExportSave').disabled=!crmMemberMaster.names.some(k=>crmMemberExportPreview[k].length);
+  memberStatus('可匯出：'+memberCounts(crmMemberExportPreview)+'。不含成本、售價、報價或私人記事。');
+ }catch(e){crmMemberExportPreview=null;$('memberMasterExportSave').disabled=true;memberStatus(e.message);}
+};
+$('memberMasterExportSave').onclick=()=>{
+ if(!crmMemberExportPreview)return;
+ downloadBlob(new Blob([JSON.stringify(crmMemberExportPreview)],{type:'application/json'}),'鴻繽CRM_成員主資料_無價格_'+localDate()+'.json');
+ crmMemberExportPreview=null;$('memberMasterExportSave').disabled=true;
+ memberStatus('檔案已產生。請只交給需要此資料的成員，不要公開分享。');
+};
+$('memberMasterFile').onchange=()=>{crmMemberImportSequence++;crmMemberImportPreview=null;$('memberMasterImportApply').disabled=true;memberStatus('選好檔案後，請先按「預覽匯入」。');};
+$('memberMasterImportPreview').onclick=async()=>{
+ if(crmMemberApplying)return;
+ const seq=++crmMemberImportSequence;
+ const input=$('memberMasterFile'),file=input.files[0];crmMemberImportPreview=null;$('memberMasterImportApply').disabled=true;
+ if(!file){memberStatus('請先選擇成員主資料檔。');return;}
+ const revision=deviceState.revision;
+ try{
+  if(file.size>8*1024*1024)throw Error('檔案過大，未匯入。');
+  const data=JSON.parse(await file.text());
+  if(seq!==crmMemberImportSequence||input.files[0]!==file)return;
+  if(revision!==deviceState.revision){memberStatus('本機資料有變更，請再預覽一次。');return;}
+  const plan=crmMemberMaster.merge(data,getMaster(),customerEntries());
+  crmMemberImportPreview={plan,revision,file};$('memberMasterImportApply').disabled=!plan.total;
+  memberStatus('新增：'+memberCounts(plan.added)+'。已存在、不覆蓋：'+memberCounts(plan.skipped)+'。尚未寫入。');
+ }catch(e){
+  if(seq!==crmMemberImportSequence)return;
+  memberStatus(e instanceof SyntaxError?'檔案不是正確的成員主資料 JSON，未匯入。':e.message);
+ }
+};
+$('memberMasterImportApply').onclick=async()=>{
+ const p=crmMemberImportPreview;
+ if(crmMemberApplying||!p?.plan.total)return;
+ if(p.revision!==deviceState.revision||p.file!==$('memberMasterFile').files[0]){
+   crmMemberImportPreview=null;$('memberMasterImportApply').disabled=true;memberStatus('資料有變更，請重新預覽。');return;
+ }
+ crmMemberApplying=true;$('memberMasterImportApply').disabled=true;
+ try{
+  if(!await saveRaw({[KEYS.master]:JSON.stringify(p.plan.next)},false)){
+   crmMemberImportPreview=null;memberStatus('未完成匯入。請重新整理 CRM，再預覽一次。');return;
+  }
+  crmMemberImportPreview=null;fillCustomerNames();memberStatus('已加到這台手機：'+memberCounts(p.plan.added)+'。Lot、訂貨、報價等功能可直接使用候選。');
+ }finally{crmMemberApplying=false;}
+};
+
 $('erpImportFile').onchange=()=>{erpPending=null;$('erpApplyImport').disabled=true;$('erpBackupConfirmed').checked=false;$('erpImportStatus').textContent='已選擇匯入檔，請按預覽';};
 $('erpPreviewImport').onclick=previewErpData;$('erpApplyImport').onclick=applyErpData;
 $('resetScope').onchange=resetScopeChange;$('resetPhrase').oninput=updateResetReady;
